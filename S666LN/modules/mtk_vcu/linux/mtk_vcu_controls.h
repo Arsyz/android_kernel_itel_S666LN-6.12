@@ -1,0 +1,1 @@
+../../mtk_vcodec_common/linux/mtk_vcu_controls.h

@@ -1149,4 +1149,66 @@ config COMMON_CLK_MT8516_AUDSYS
 	help
 	  This driver supports MediaTek MT8516 audsys clocks.
 
+config COMMON_CLK_MT6789
+	tristate "Clock driver for MediaTek MT6789"
+	depends on (ARCH_MEDIATEK && ARM64) || COMPILE_TEST
+	select COMMON_CLK_MEDIATEK
+	default ARCH_MEDIATEK && ARM64
+	help
+	  This driver supports MediaTek MT6789 basic clocks.
+
+config COMMON_CLK_MT6789_AUDIOSYS
+	tristate "Clock driver for MediaTek MT6789 audiosys"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 audiosys clocks.
+
+config COMMON_CLK_MT6789_BUS
+	tristate "Clock driver for MediaTek MT6789 bus"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 bus clocks.
+
+config COMMON_CLK_MT6789_CAM
+	tristate "Clock driver for MediaTek MT6789 camsys"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 camsys clocks.
+
+config COMMON_CLK_MT6789_I2C
+	tristate "Clock driver for MediaTek MT6789 i2c"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 i2c clocks.
+
+config COMMON_CLK_MT6789_IMG
+	tristate "Clock driver for MediaTek MT6789 imgsys"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 imgsys clocks.
+
+config COMMON_CLK_MT6789_IMPEN
+	tristate "Clock driver for MediaTek MT6789 impen"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 impen (I2C/SPI shared) clocks.
+
+config COMMON_CLK_MT6789_MFGCFG
+	tristate "Clock driver for MediaTek MT6789 mfgcfg"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 mfgcfg (GPU) clocks.
+
+config COMMON_CLK_MT6789_MMSYS
+	tristate "Clock driver for MediaTek MT6789 mmsys"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 mmsys (display) clocks.
+
+config COMMON_CLK_MT6789_VCODEC
+	tristate "Clock driver for MediaTek MT6789 vcodec"
+	depends on COMMON_CLK_MT6789
+	help
+	  This driver supports MediaTek MT6789 vcodec clocks.
+
 endmenu

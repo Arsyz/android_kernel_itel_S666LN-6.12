@@ -1,0 +1,1 @@
+../mtk_vcodec_common/vdec_vcu_if.h

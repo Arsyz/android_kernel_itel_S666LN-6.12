@@ -1,0 +1,1 @@
+../include/drivers/misc/mediatek/aee/mrdump/mrdump_mini.h

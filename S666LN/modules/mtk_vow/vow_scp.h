@@ -1,0 +1,1 @@
+../include/drivers/misc/mediatek/vow/ver02/vow_scp.h

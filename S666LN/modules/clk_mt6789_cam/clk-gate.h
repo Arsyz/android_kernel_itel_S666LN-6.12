@@ -1,0 +1,1 @@
+../include/drivers/clk/mediatek/clk-gate.h

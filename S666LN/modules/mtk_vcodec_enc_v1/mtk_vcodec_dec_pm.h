@@ -1,0 +1,1 @@
+../mtk_vcodec_common/mtk_vcodec_dec_pm.h

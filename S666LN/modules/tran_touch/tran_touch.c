@@ -23,6 +23,7 @@
 #include <linux/vmalloc.h>
 #include <linux/workqueue.h>
 #include <mtk_disp_notify.h>
+#include <tran_controller.h>
 
 #define TPD_INFO(fmt, ...)	printk("[tran_touch-INFO]%s %d:" fmt, __func__, __LINE__, ##__VA_ARGS__)
 #define TPD_ERROR(fmt, ...)	printk(KERN_ERR "[tran_touch-ERROR]%s %d:" fmt, __func__, __LINE__, ##__VA_ARGS__)
@@ -106,38 +107,6 @@ struct tpd_ops {
 	int (*get_ps_state)(unsigned int *data);	/* 0x18  */
 	int (*report_ps_event)(void);			/* 0x20 */
 	void (*controller_init_finish)(void);		/* 0x28 */
-};
-
-/* controller->ops: provided by the vendor touch-IC driver */
-struct tran_controller_ops {
-	int (*init)(void);				/* 0x00 (kCFI: must match the glue modules' int-returning init) */
-	void (*suspend)(int arg);			/* 0x08 */
-	void (*resume)(int arg);			/* 0x10 */
-	void (*set_ts_mode)(int cmd, int value);		/* 0x18 */
-	int (*get_firmware_version)(void);			/* 0x20 */
-	int (*get_base_version)(void);			/* 0x28 */
-	int (*get_ic_version)(void);			/* 0x30 (goodix only) */
-	int (*tp_selftest)(void);				/* 0x38 returns 1 on pass */
-	int (*get_selftest_data)(char *buf);		/* 0x40 */
-	int (*selftest_open)(void *inode, void *file);	/* 0x48 (kCFI: glue modules use void *) */
-};
-
-/* controller->ext_ops: LCM power hooks */
-struct tran_controller_ext_ops {
-	void (*tp_reset_level)(int on);			/* 0x00 (cmd 0x3e9): drive the TP reset pin */
-	void (*resume_by_ddi)(void);			/* 0x08 (cmd 0x3ea): resume the TP from the LCM prepare path */
-};
-
-struct tran_controller {		/* what register_ts_controller() stores */
-	const char *ic;				/* 0x00 selected IC name */
-	const char *vendor;			/* 0x08 */
-	const unsigned char *gesture_map;	/* 0x10 {hw_id, gtp_id} pairs, gtp_id==0 ends */
-	void *selftest_data;			/* 0x18 */
-	const char * const *ic_list;		/* 0x20 NULL terminated */
-	struct input_dev *input_dev;		/* 0x28 */
-	struct tran_controller_ops *ops;	/* 0x30 */
-	struct tran_controller_ext_ops *ext_ops;/* 0x38 */
-	struct tran_ts *ts;			/* 0x40 */
 };
 
 struct controller_node {		/* vmalloc(0x18) */
@@ -269,6 +238,25 @@ static void controller_init_finish(void)
 	TPD_INFO("controller load finish\n");
 }
 
+void tran_controller_ready(struct tran_controller *ctrl, bool ready)
+{
+	if (ctrl != g_tran_ts.controller)
+		return;
+	if (ready)
+		controller_init_finish();
+	else
+		g_tran_ts.controller_ready = 0;
+}
+EXPORT_SYMBOL_GPL(tran_controller_ready);
+
+unsigned int tran_resolution(struct tran_controller *ctrl)
+{
+	if (ctrl != g_tran_ts.controller || !g_tran_ts.supplier)
+		return 1;
+	return g_tran_ts.supplier->resolution ?: 1;
+}
+EXPORT_SYMBOL_GPL(tran_resolution);
+
 /* ------------------------------------------------------------------ */
 /* Core state machine                                                 */
 /* ------------------------------------------------------------------ */
@@ -323,7 +311,7 @@ static void dsp_event_callback(struct work_struct *work)	/* resume */
 	}
 	state_change_machine(TRIGGER_RESUME, g_tran_ts.mode);
 
-	if (g_tran_ts.ops->get_ps_state(NULL) == TRAN_PS_FAR)
+	if (ctrl && ctrl->ops->set_ts_mode && g_tran_ts.ops->get_ps_state(NULL) == TRAN_PS_FAR)
 		ctrl->ops->set_ts_mode(0x65, 1);
 
 	mutex_unlock(&g_tran_ts.state_lock);
@@ -342,6 +330,8 @@ static void usb_event_callback(struct work_struct *work)
 		TPD_INFO("controller probe is not finish!\n");
 		return;
 	}
+	if (!g_tran_ts.controller->ops->set_ts_mode)
+		return;
 	g_tran_ts.controller->ops->set_ts_mode(100, charger);
 	if (charger)
 		TPD_INFO("noise high mode in state = %d\n", g_tran_ts.charger_state);
@@ -471,6 +461,8 @@ static int GestureIdTranslate(unsigned int hw_id)
 	struct input_dev *input;
 	int i = 0;
 
+	if (!map)
+		return -EOPNOTSUPP;
 	g_gtp_gesture = map[1];
 	if (!g_gtp_gesture) {
 		g_gtp_gesture = 0xff;
@@ -802,7 +794,7 @@ static ssize_t tran_proc_write_val(const char __user *buf, size_t count, unsigne
 	*slot = val;
 	if (g_tran_ts.mode == TRAN_SUSPEND_MODE)
 		TPD_ERROR("TP already suspended do not set %s\n", fn);
-	else
+	else if (ctrl->ops->set_ts_mode)
 		ctrl->ops->set_ts_mode(cmd, val);
 	return count;
 }
@@ -885,7 +877,8 @@ static ssize_t tp_game_state_write(struct file *file, const char __user *buf, si
 	}
 	g_tran_ts.game_state = val;
 	TPD_INFO("tp_game_state_write val = %d\n", val & 0xff);
-	ctrl->ops->set_ts_mode(0x66, val & 0xff);
+	if (ctrl->ops->set_ts_mode)
+		ctrl->ops->set_ts_mode(0x66, val & 0xff);
 	return count;
 }
 
@@ -926,7 +919,7 @@ static ssize_t edge_reject_switch_proc_write(struct file *file, const char __use
 	g_tran_ts.edge_reject_state = val & 0xff;
 	if (g_tran_ts.mode == TRAN_SUSPEND_MODE)
 		TPD_INFO("tp in sleep mode cancel this opration\n");
-	else
+	else if (ctrl->ops->set_ts_mode)
 		ctrl->ops->set_ts_mode(0x67, val & 0xff);
 	return 1;
 }
@@ -969,6 +962,8 @@ static int tran_selftest_data_open(struct inode *inode, struct file *file)
 	struct tran_controller *ctrl = g_tran_ts.controller;
 	void *buf;
 
+	if (!ctrl->ops->get_selftest_data)
+		return -EOPNOTSUPP;
 	buf = vmalloc(0xa000);
 	if (!buf) {
 		TPD_ERROR("selftest_data vmalloc fail\n");
@@ -983,6 +978,9 @@ static int tran_selftest_data_open(struct inode *inode, struct file *file)
 static int tran_selftest_open(struct inode *inode, struct file *file)
 {
 	TPD_INFO("tran_selftest_open\n");
+	if (!g_tran_ts.controller->ops->selftest_open ||
+	    !g_tran_ts.controller->ops->tp_selftest)
+		return -EOPNOTSUPP;
 	g_tran_ts.controller->ops->selftest_open(inode, file);
 	return 0;
 }
@@ -1108,6 +1106,8 @@ int tran_call_tp_cmd_handle(int cmd, int *arg)
 
 	ctrl = g_tran_ts.controller;
 	TPD_INFO("get ext cmd 0x%x\n", cmd);
+	if (!ctrl || !ctrl->ext_ops)
+		return 0;
 
 	if (cmd == 0x3eb)			/* "is gesture wake enabled?" -> 0 / 2 */
 		return (g_tran_ts.ops->gesture_status() != 0) << 1;
@@ -1120,7 +1120,7 @@ int tran_call_tp_cmd_handle(int cmd, int *arg)
 	}
 
 	if (cmd == 0x3e9) {			/* power hook, arg: 1/2 */
-		if (!arg)
+		if (!arg || !ctrl->ext_ops->tp_reset_level)
 			return 0;
 		if (*arg == 2) {
 			ctrl->ext_ops->tp_reset_level(0);
@@ -1468,7 +1468,10 @@ find_controller:
 	}
 	TPD_INFO("start load controller vendor:%s ic:%s\n", ts->controller->vendor,
 		 ts->controller->ic);
-	ts->controller->ops->init();
+	if (ts->controller->ops->init() < 0) {
+		ts->controller = NULL;
+		return;
+	}
 	if (!wait_for_completion_timeout(&ts->init_done, 2000)) {
 		TPD_ERROR("init controller timeout!\n");
 		ts->controller = NULL;

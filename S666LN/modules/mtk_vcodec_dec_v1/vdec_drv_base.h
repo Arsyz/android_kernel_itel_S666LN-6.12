@@ -1,0 +1,1 @@
+../mtk_vcodec_common/vdec_drv_base.h

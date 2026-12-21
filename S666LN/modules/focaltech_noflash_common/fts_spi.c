@@ -53,16 +53,15 @@ int fts_write(u8 *writebuf, u32 writelen)
 		return -EINVAL;
 	}
 	n = writelen - 1;
-	total = writelen + FTS_SPI_DUMMY + 6;
-	if (total > FTS_BUS_BUF_SIZE) {
-		FTS_ERROR("txlen(%d) is invalid", total);
-		return -ENOMEM;
-	}
+	if (n > FTS_BUS_BUF_SIZE - 4 - FTS_SPI_DUMMY)
+		return -EMSGSIZE;
+	/* Command-only writes end at the header. Only reads carry CRC bytes. */
+	total = 4 + (n ? FTS_SPI_DUMMY + n : 0);
 
 	mutex_lock(&fts_data->bus_lock);
 	for (retry = 0; retry < 3; retry++) {
-		memset(fts_data->bus_tx_buf, 0, FTS_BUS_BUF_SIZE);
-		memset(fts_data->bus_rx_buf, 0, FTS_BUS_BUF_SIZE);
+		memset(fts_data->bus_tx_buf, 0, total);
+		memset(fts_data->bus_rx_buf, 0, total);
 		fts_data->bus_tx_buf[0] = writebuf[0];
 		fts_data->bus_tx_buf[1] = 0;
 		fts_data->bus_tx_buf[2] = n >> 8;
@@ -103,17 +102,15 @@ int fts_read(u8 *cmd, u32 cmdlen, u8 *data, u32 datalen)
 		FTS_ERROR("cmd/cmdlen/data/datalen is invalid");
 		return -EINVAL;
 	}
-	if (total > FTS_BUS_BUF_SIZE) {
-		FTS_ERROR("rxlen(%d) is invalid", total);
-		return -ENOMEM;
-	}
+	if (datalen > FTS_BUS_BUF_SIZE - FTS_SPI_DUMMY - 6)
+		return -EMSGSIZE;
 
 	mutex_lock(&fts_data->bus_lock);
 	for (retry = 0; retry < 3; retry++) {
 		const u8 *d = fts_data->bus_rx_buf + 4 + FTS_SPI_DUMMY;
 
-		memset(fts_data->bus_tx_buf, 0, FTS_BUS_BUF_SIZE);
-		memset(fts_data->bus_rx_buf, 0, FTS_BUS_BUF_SIZE);
+		memset(fts_data->bus_tx_buf, 0, total);
+		memset(fts_data->bus_rx_buf, 0, total);
 		fts_data->bus_tx_buf[0] = cmd[0];
 		fts_data->bus_tx_buf[1] = 0xa0;
 		fts_data->bus_tx_buf[2] = datalen >> 8;
@@ -121,20 +118,21 @@ int fts_read(u8 *cmd, u32 cmdlen, u8 *data, u32 datalen)
 
 		ret = fts_spi_transfer(total);
 		if (!ret && !(fts_data->bus_rx_buf[3] & 0xa0)) {
-			memcpy(data, d, datalen);
 			if ((u16)((d[datalen + 1] << 8) | d[datalen]) == fts_crc16(d, datalen)) {
+				memcpy(data, d, datalen);
 				ret = 0;
 				goto out;
 			}
 			FTS_INFO("data read(addr:%x) crc abnormal,retry:%d", cmd[0], retry);
-			ret = -EIO;
 		} else {
 			FTS_INFO("data read(addr:%x) status:%x,retry:%d,ret:%d", cmd[0],
 				 fts_data->bus_rx_buf[3], retry, ret);
 		}
+		if (!ret)
+			ret = -EIO;
 		udelay(150);
 	}
-	FTS_ERROR("data read(addr:%x) crc abnormal,status:%x,ret:%d", cmd[0], fts_data->bus_rx_buf[3], ret);
+	FTS_ERROR("read failed addr:%x,status:%x,ret:%d", cmd[0], fts_data->bus_rx_buf[3], ret);
 out:
 	udelay(150);
 	mutex_unlock(&fts_data->bus_lock);

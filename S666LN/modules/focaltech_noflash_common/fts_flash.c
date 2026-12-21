@@ -326,8 +326,10 @@ static int fts_dram_write_ecc(const u8 *fw, u32 fw_len)
 		return 0;
 	}
 	pram_field = (fw[0x100] << 8) | fw[0x101];
-	dram = fw + pram_field * s->word_unit;
 	dram_len = dram_field * s->word_unit;
+	if ((pram_field + dram_field) * s->word_unit > min(fw_len, s->max_len))
+		return -EINVAL;
+	dram = fw + pram_field * s->word_unit;
 	FTS_INFO("dram buf length in fact:%d,offset:%d", dram_len, pram_field * s->word_unit);
 
 	ret = fts_dpram_write(0, dram, dram_len, false);
@@ -361,6 +363,8 @@ static int fts_pram_write_ecc(const u8 *fw, u32 fw_len)
 		return -EINVAL;
 	}
 	pram_len = pram_field * s->word_unit;
+	if (pram_len > fw_len)
+		return -EINVAL;
 	FTS_INFO("pram app length in fact:%d", pram_len);
 
 	ret = s->pram_direct ? fts_dpram_write_pe(fw, pram_len) : fts_dpram_write(0, fw, pram_len, true);
@@ -383,7 +387,7 @@ int fts_fw_write_start(const u8 *buf, u32 len, bool need_reset)
 	int ret;
 
 	FTS_INFO("begin to write and start fw(bin len:%d)", len);
-	if (!fts_upg_valid(__func__))
+	if (!buf || len < 0x120 || !fts_upg_valid(__func__))
 		return -EINVAL;
 	ts_data = fwupgrade->ts_data;
 	ts_data->boot_mode = 0;
@@ -648,7 +652,7 @@ int fts_enter_test_environment(bool test_state)
 			return -EIO;
 		}
 		FTS_INFO("fw download times:%d", i);
-		if (!fts_fw_write_start(fwupgrade->fw + offset, fwupgrade->fw_length, true))
+		if (!fts_fw_write_start(fwupgrade->fw + offset, fwupgrade->fw_length - offset, true))
 			break;
 	}
 	ts_data->fw_loading = false;
@@ -746,6 +750,11 @@ static void fts_fwupg_work(struct work_struct *work)
 	}
 	FTS_INFO("firmware(%s) request successfully", name);
 
+	if (fw->size < 0x120) {
+		FTS_ERROR("fw file too short: %zu", fw->size);
+		release_firmware(fw);
+		goto fail;
+	}
 	buf = vmalloc(fw->size);
 	if (!buf) {
 		FTS_ERROR("fw buffer vmalloc fail");
@@ -760,11 +769,6 @@ static void fts_fwupg_work(struct work_struct *work)
 	release_firmware(fw);
 
 	FTS_INFO("upgrade fw file len:%d", fwupgrade->fw_length);
-	if (fwupgrade->fw_length < 0x120) {
-		FTS_ERROR("fw file len(%d) fail", fwupgrade->fw_length);
-		FTS_ERROR("get file fail, can't upgrade");
-		goto fail;
-	}
 	if (ts_data->fw_loading) {
 		FTS_INFO("fw is loading, not download again");
 		return;

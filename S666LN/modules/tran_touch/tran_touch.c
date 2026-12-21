@@ -99,16 +99,6 @@ static const char *tran_mode_str(unsigned int mode)
 /* ------------------------------------------------------------------ */
 struct tran_ts;
 
-/* ts->ops (g_tpd_ops), filled in by gesture_init()/mtk_plat_init() */
-struct tpd_ops {
-	int (*gesture_status)(void);			/* 0x00  SetDozeStatus */
-	int (*gesture_switch_status)(int type);		/* 0x08 */
-	int (*gesture_translate)(unsigned int hw_id);	/* 0x10  GestureIdTranslate */
-	int (*get_ps_state)(unsigned int *data);	/* 0x18  */
-	int (*report_ps_event)(void);			/* 0x20 */
-	void (*controller_init_finish)(void);		/* 0x28 */
-};
-
 struct controller_node {		/* vmalloc(0x18) */
 	struct tran_controller *controller;	/* 0x00 */
 	struct list_head list;			/* 0x08 */

@@ -47,7 +47,8 @@
 #define FTS_MAX_KEYS			4
 #define FTS_MAX_COMPATIBLE_TYPE		4
 #define FTS_TOUCH_DATA_LEN		0x1000
-#define FTS_BUS_BUF_SIZE		0x1000
+/* Firmware writes carry up to 0x7ff0 bytes plus command and framing. */
+#define FTS_BUS_BUF_SIZE		0x8000
 #define FTS_ONE_TCH_LEN_SPI		6	/* bus type 2: 6 bytes per point */
 #define FTS_SPI_BUS			2
 #define FTS_I2C_BUS			1

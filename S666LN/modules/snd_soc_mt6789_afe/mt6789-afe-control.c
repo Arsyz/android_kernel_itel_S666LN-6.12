@@ -9,7 +9,7 @@
 #include "mt6789-afe-common.h"
 #include <linux/pm_runtime.h>
 
-#include "../common/mtk-sram-manager.h"
+#include <sound/soc/mediatek/common/mtk-sram-manager.h>
 
 /* don't use this directly if not necessary */
 static struct mtk_base_afe *local_afe;

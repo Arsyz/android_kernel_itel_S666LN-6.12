@@ -468,7 +468,7 @@ int fts_fw_download(const u8 *fw, u32 len)
 
 static void fts_fw_name(char *name, size_t sz)
 {
-	snprintf(name, sz, "%s_0%d.bin", "focaltech_ts_fw", fts_tran_supplier_id());
+	strscpy(name, "ft8057s_dpt_fw.bin", sz);
 }
 
 /* download after a power cycle / resume: re-sends the app, gesture app when going into gesture mode */
@@ -836,9 +836,9 @@ int fts_fwupg_init(struct fts_ts_data *ts_data)
 
 	fwupgrade->ts_data = ts_data;
 	INIT_WORK(&ts_data->fwupg_work, fts_fwupg_work);
-	queue_work_on(0x20, ts_data->ts_workqueue, &ts_data->fwupg_work);
+	queue_work(ts_data->ts_workqueue, &ts_data->fwupg_work);
 	INIT_WORK(&ts_data->initupg_work, fts_initupg_work);
-	queue_work_on(0x20, ts_data->ts_workqueue, &ts_data->initupg_work);
+	queue_work(ts_data->ts_workqueue, &ts_data->initupg_work);
 	return 0;
 }
 

@@ -143,7 +143,7 @@ mtk-lpm-dbg-mt6789.ko
 mtk_cm_mgr.ko
 mtk_cm_mgr_mt6789.ko
 mtk_perf_ioctl.ko
-X6837_ufs_screen.ko
+S666LN_ufs_screen.ko
 clk_disable_unused.ko
 mtk_pm_domain_disable_unused.ko
 hiber.ko

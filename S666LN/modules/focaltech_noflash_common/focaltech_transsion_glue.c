@@ -159,7 +159,7 @@ static const unsigned char fts_gestures_maps[] = {
 	0x00, 0x00,
 };
 
-static const char * const support_list[] = { "ft8725", NULL };
+static const char * const support_list[] = { "ft8057s", NULL };
 
 /* ---- controller callbacks ---- */
 static int fts_ts_init(void)

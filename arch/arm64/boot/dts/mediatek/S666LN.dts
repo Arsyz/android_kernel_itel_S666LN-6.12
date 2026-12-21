@@ -4812,6 +4812,8 @@
 			reset-names = "hci_rst", "unipro_rst", "crypto_rst";
 			bootmode = <0x78>;
 			mediatek,ufs-qos;
+			/* MT6789 reports a reserved bit as legacy doorbell removal. */
+			mediatek,ufs-disable-mcq;
 			phandle = <0x1aa>;
 		};
 

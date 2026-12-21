@@ -1931,6 +1931,17 @@ ddk_module(
 )
 
 ddk_module(
+    name = "sc8548",
+    srcs = ["sc8548/tc_sc8548_charger.c"],
+    out = "sc8548.ko",
+    hdrs = ["sc8548/tc_sc8548_reg.h", "charger_class/charger_class.h"],
+    kernel_build = "//common/S666LN:S666LN",
+    includes = ["sc8548", "include"],
+    copts = _S666LN_COPTS,
+    deps = [":S666LN_headers", ":charger_class"],
+)
+
+ddk_module(
     name = "hl7138",
     srcs = [
         "hl7138/hl7138.c",
@@ -9084,6 +9095,23 @@ ddk_module(
 )
 
 ddk_module(
+    name = "td4160",
+    srcs = [
+        "td4160/omnivision_tcm_core.c",
+        "td4160/omnivision_tcm_spi.c",
+        "td4160/omnivision_tcm_touch.c",
+        "td4160/omnivision_tcm_zeroflash.c",
+        "td4160/omnivision_transsion.c",
+    ],
+    out = "td4160.ko",
+    hdrs = glob(["td4160/*.h"]),
+    kernel_build = "//common/S666LN:S666LN",
+    includes = ["td4160", "include"],
+    copts = _S666LN_COPTS,
+    deps = [":S666LN_headers", ":tran_touch"],
+)
+
+ddk_module(
     name = "ilitek_common",
     srcs = [
         "ilitek_common/ili_plat.c",
@@ -10151,6 +10179,7 @@ kernel_module_group(
         ":tran_drm_panel_i2c",
         ":tran_touch",
         ":ilitek_common",
+        ":td4160",
         ":focaltech_noflash_common",
         ":adapter_class",
         ":adsp",
@@ -10226,6 +10255,7 @@ kernel_module_group(
         ":devmpu",
         ":emi",
         ":hl7138",
+        ":sc8548",
         ":mtk_cqdma",
         ":mtk_irtx_pwm",
         ":pinctrl_mtk_common_v2_debug",

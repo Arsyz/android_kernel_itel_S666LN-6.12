@@ -181,7 +181,7 @@ tran_perf_util.ko
 transsion_resmonitor.ko
 uload_ind.ko
 tkcore_drv.ko
-ilitek_common.ko
+td4160.ko
 focaltech_noflash_common.ko
 gt9886.ko
 gt9896s.ko

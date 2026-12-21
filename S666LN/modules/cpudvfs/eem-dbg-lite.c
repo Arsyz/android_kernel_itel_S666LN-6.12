@@ -23,7 +23,7 @@
 #include <linux/sched.h>
 #include <linux/seq_file.h>
 #include <linux/uaccess.h>
-#include "../mcupm/include/mcupm_driver.h"
+#include <drivers/misc/mediatek/mcupm/include/mcupm_driver.h>
 #include "cpufreq-dbg-lite.h"
 #include "eem-dbg-lite.h"
 

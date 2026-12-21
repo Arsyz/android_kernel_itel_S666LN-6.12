@@ -5,6 +5,16 @@
 struct input_dev;
 struct tran_ts;
 
+/* Shared across modules: indirect calls must match the CFI type exactly. */
+struct tpd_ops {
+	int (*gesture_status)(void);
+	int (*gesture_switch_status)(int type);
+	int (*gesture_translate)(unsigned int hw_id);
+	int (*get_ps_state)(unsigned int *data);
+	int (*report_ps_event)(void);
+	void (*controller_init_finish)(void);
+};
+
 struct tran_controller_ops {
 	int (*init)(void);
 	void (*suspend)(int arg);

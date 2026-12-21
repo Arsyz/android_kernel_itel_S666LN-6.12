@@ -7,43 +7,11 @@
  * against the .data relocations of the module and against ilitek_common.ko, which fills the same structures.
  */
 #include "focaltech_core.h"
+#include <tran_controller.h>
 
 #define TPD_FUNC_ENTER()	printk("[tran_touch]++++++++++%s: In(%d)++++++++++\n", __func__, __LINE__)
 #define TPD_FUNC_EXIT()		printk("[tran_touch]----------%s: Exit(%d)----------\n", __func__, __LINE__)
 
-struct tran_ts;
-
-struct tran_controller_ops {
-	int  (*init)(void);			/* 0x00 fts_ts_init: registers the SPI driver */
-	void (*suspend)(int arg);		/* 0x08 */
-	void (*resume)(int arg);		/* 0x10 */
-	void (*set_ts_mode)(int cmd, int val);	/* 0x18 */
-	int  (*get_firmware_version)(void);	/* 0x20 */
-	int  (*get_base_version)(void);		/* 0x28 */
-	int  (*get_ic_version)(void);		/* 0x30 (NULL here) */
-	int  (*tp_selftest)(void);		/* 0x38 1 = pass, -1 = fail */
-	int  (*get_selftest_data)(char *buf);	/* 0x40 */
-	int  (*selftest_open)(void *inode, void *file);	/* 0x48 */
-};
-
-struct tran_controller_ext_ops {
-	void (*tp_reset_level)(int level);	/* 0x00 */
-	void (*resume_by_ddi)(void);		/* 0x08 NULL for FocalTech */
-};
-
-struct tran_controller {
-	const char *ic;				/* 0x00 filled in by tran_touch (matched support_list entry) */
-	const char *vendor;			/* 0x08 */
-	const unsigned char *gesture_map;	/* 0x10 {ic gesture id, tran gesture id}, 0-terminated */
-	void *selftest_data;			/* 0x18 */
-	const char * const *support_list;	/* 0x20 NULL-terminated list of supported ICs */
-	struct input_dev *input_dev;		/* 0x28 set by fts_input_init() */
-	struct tran_controller_ops *ops;	/* 0x30 */
-	struct tran_controller_ext_ops *ext_ops;/* 0x38 */
-	struct tran_ts *ts;			/* 0x40 filled in by tran_touch */
-};
-
-extern int register_ts_controller(struct tran_controller *controller);
 extern int unregister_ts_controller(struct tran_controller *controller);
 extern struct spi_driver fts_ts_spi_driver;
 
@@ -56,7 +24,7 @@ static struct tran_controller fts_noflash_controller;
 #define TS_EDGE_REJECT(ts)	(*(int *)((char *)(ts) + 0x00))
 #define TS_BOOT_MODE(ts)	(*(int *)((char *)(ts) + 0x04))
 #define TS_GAME_STATE(ts)	(*(u8 *)((char *)(ts) + 0x20))
-#define TS_OPS(ts)		(*(void ***)((char *)(ts) + 0x1d0))	/* g_tpd_ops */
+#define TS_OPS(ts)		(*(struct tpd_ops **)((char *)(ts) + 0x1d0))
 #define TS_SUPPLIER(ts)		(*(u32 **)((char *)(ts) + 0x1d8))	/* {id, resolution, ...} */
 
 static struct tran_ts *fts_ts(void)
@@ -64,7 +32,7 @@ static struct tran_ts *fts_ts(void)
 	return fts_noflash_controller.ts;
 }
 
-static void **fts_tpd_ops(void)
+static const struct tpd_ops *fts_tpd_ops(void)
 {
 	struct tran_ts *ts = fts_ts();
 
@@ -106,13 +74,9 @@ int fts_tran_charger_state(void)
 /* g_tpd_ops->gesture_status (ops + 0x00) */
 bool fts_tran_gesture_armed(void)
 {
-	void **ops = fts_tpd_ops();
-	int (*fn)(void);
+	const struct tpd_ops *ops = fts_tpd_ops();
 
-	if (!ops)
-		return false;
-	fn = ops[0];
-	return fn() != 0;
+	return ops && ops->gesture_status && ops->gesture_status() != 0;
 }
 
 void fts_tran_set_input(struct input_dev *input)
@@ -123,22 +87,20 @@ void fts_tran_set_input(struct input_dev *input)
 /* g_tpd_ops->gesture_translate (ops + 0x10) */
 int fts_tran_gesture_translate(u8 code)
 {
-	void **ops = fts_tpd_ops();
-	int (*fn)(u8);
+	const struct tpd_ops *ops = fts_tpd_ops();
 
-	if (!ops)
-		return -1;
-	fn = ops[2];
-	return fn(code);
+	if (!ops || !ops->gesture_translate)
+		return -EOPNOTSUPP;
+	return ops->gesture_translate(code);
 }
 
 /* g_tpd_ops->controller_init_finish (ops + 0x28) */
 void fts_tran_init_finish(void)
 {
-	void **ops = fts_tpd_ops();
+	const struct tpd_ops *ops = fts_tpd_ops();
 
-	if (ops)
-		((void (*)(void))ops[5])();
+	if (ops && ops->controller_init_finish)
+		ops->controller_init_finish();
 }
 
 /* ---- gesture translation: FocalTech gesture id -> tran gesture id ---- */
@@ -291,7 +253,7 @@ static struct tran_controller_ext_ops controller_ext_ops = {
 static struct tran_controller fts_noflash_controller = {
 	.vendor = "focaltech",
 	.gesture_map = fts_gestures_maps,
-	.support_list = support_list,
+	.ic_list = support_list,
 	.ops = &controller_ops,
 	.ext_ops = &controller_ext_ops,
 };

@@ -8,7 +8,7 @@
 void fts_prc_queue_work(struct fts_ts_data *ts_data)
 {
 	if (ts_data->prc_support && !ts_data->prc_scheduled && !ts_data->suspended) {
-		queue_delayed_work_on(0x20, ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
+		queue_delayed_work(ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
 		ts_data->prc_scheduled = true;
 	}
 }
@@ -20,7 +20,7 @@ static void fts_prc_func(struct work_struct *work)
 
 	if (!ts_data->suspended) {
 		if (time_before(jiffies, ts_data->intr_jiffies + 0x19)) {
-			queue_delayed_work_on(0x20, ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
+			queue_delayed_work(ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
 			rescheduled = true;
 		} else if (ts_data->touch_point) {
 			fts_release_all_finger();

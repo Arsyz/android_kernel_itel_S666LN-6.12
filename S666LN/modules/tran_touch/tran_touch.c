@@ -11,6 +11,7 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
+#include <linux/of_graph.h>
 #include <linux/platform_device.h>
 #include <linux/power_supply.h>
 #include <linux/proc_fs.h>
@@ -180,8 +181,9 @@ struct tran_ts {			/* sizeof == 0x1f0, g_tran_ts */
 	unsigned char game_mode;		/* 0x023 */
 	unsigned int function;			/* 0x024 bit0 psensor, bit1 gesture */
 	struct platform_device *pdev;		/* 0x028 */
-	struct mutex state_lock;		/* 0x030 */
-	struct mutex list_lock;			/* 0x060 */
+	/* Reserve the Android GKI slots even when a kernel config uses smaller locks. */
+	union { struct mutex state_lock; u8 state_slot[0x30]; };
+	union { struct mutex list_lock; u8 list_slot[0x30]; };
 	struct completion init_done;		/* 0x090 */
 	struct workqueue_struct *init_wq;	/* 0x0b0 "tpd_init_queue" */
 	struct workqueue_struct *work_wq;	/* 0x0b8 "tpd_work_queue" */
@@ -1314,33 +1316,30 @@ static int mtk_plat_deinit(struct tran_ts *ts)
 	return 0;
 }
 
-/* LCM name comes from the bootloader in /chosen "atag,videolfb" */
+/* Match the same endpoint as panel_s666ln, even without a legacy videolfb tag. */
 static int mtk_find_lcm_name(char *name)
 {
-	struct device_node *chosen;
-	const char *p;
-	int len = 0;
-	const char *prop;
+	struct device_node *host, *ep, *panel;
+	const char *compat;
 
-	chosen = of_find_node_opts_by_path("/chosen", NULL);
-	if (!chosen) {
-		TPD_ERROR("of_chosen not found\n");
-		goto fail;
-	}
-	prop = of_get_property(chosen, "atag,videolfb", &len);
-	if (prop) {
-		p = prop + 0x14;
-		if (strlen(p) < 0x40)
-			memcpy(name, p, strlen(p));
-		if (name) {
-			TPD_INFO("lcm_name=%s is find len:%d\n", p, (int)strlen(p));
-			return 1;
-		}
-	}
-	TPD_ERROR("videolfb_tag not found\n");
-fail:
-	TPD_ERROR("lcm name is not found.just return unknow!!!\n");
-	return 0;
+	host = of_find_node_by_path("dsi0");
+	if (!host)
+		return 0;
+	ep = of_graph_get_next_endpoint(host, NULL);
+	of_node_put(host);
+	if (!ep)
+		return 0;
+	panel = of_graph_get_remote_port_parent(ep);
+	of_node_put(ep);
+	if (!panel)
+		return 0;
+	if (!of_property_read_string(panel, "compatible", &compat) &&
+	    strscpy(name, compat, 64) > 0)
+		strreplace(name, ',', '_');
+	else
+		name[0] = '\0';
+	of_node_put(panel);
+	return !!name[0];
 }
 
 static int tran_tp_get_boot_mode(void)
@@ -1432,7 +1431,7 @@ static void match_tp_controller(void)
 
 	list_for_each_entry(sup, &ts->supplier_list, list) {
 		TPD_INFO("check supplier-%d %s\n", sup->id, sup->name);
-		if (strstr(sup->name, lcm_name)) {
+		if (lcm_name[0] && strstr(sup->name, lcm_name)) {
 			TPD_INFO("apply supplier-%d %s\n", sup->id, sup->name);
 			ts->supplier = sup;
 			goto find_controller;
@@ -1455,9 +1454,8 @@ find_controller:
 	list_for_each_entry(cn, &ts->controller_list, list) {
 		struct tran_controller *ctrl = cn->controller;
 
-		/* original bails out here with list_lock still held */
 		if (!ctrl->vendor)
-			return;
+			continue;
 		TPD_INFO("try to find %s controller\n", ctrl->vendor);
 		if (strstr(sup->name, ctrl->vendor))
 			ts->controller = check_support_ic(ctrl, sup->name);
@@ -1513,7 +1511,7 @@ static void tran_parse_dt(struct device_node *np)
 		struct supplier_node *sup;
 
 		memset(key, 0, sizeof(key));
-		snprintf(key, 0xb, "supplier-%d", i);
+		snprintf(key, sizeof(key), "supplier-%d", i);
 		name = of_get_property(np, key, NULL);
 		if (!name) {
 			TPD_ERROR("supplier-%d: can not find!\n", i);
@@ -1521,22 +1519,21 @@ static void tran_parse_dt(struct device_node *np)
 		}
 		TPD_INFO("supplier-%d: %s\n", i, name);
 
-		snprintf(key, 0x12, "supplier-vendor-%d", i);
+		snprintf(key, sizeof(key), "supplier-vendor-%d", i);
 		vendor = of_get_property(np, key, NULL);
 		if (!vendor)
 			TPD_INFO("supplier-vendor-%d: can not find!\n", i);
 		else
 			TPD_INFO("supplier-vendor-%d: %s\n", i, vendor);
 
-		snprintf(key, 0x16, "supplier-resolution-%d", i);
+		snprintf(key, sizeof(key), "supplier-resolution-%d", i);
 		resolution = 1;
 		ret = of_property_read_u32(np, key, &resolution);
 		if (ret < 0) {
 			TPD_ERROR("supplier-resolution-%d: can not find!\n", i);
 			resolution = 1;
 		}
-		/* NB: the original prints the u32 with %s (format bug kept as found) */
-		TPD_INFO("supplier-resolution-%d: %s\n", i, (char *)(unsigned long)resolution);
+		TPD_INFO("supplier-resolution-%d: %u\n", i, resolution);
 
 		sup = vmalloc(sizeof(*sup));
 		if (!sup) {

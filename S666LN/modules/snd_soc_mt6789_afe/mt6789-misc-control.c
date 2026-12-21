@@ -12,8 +12,8 @@
 #include <linux/regmap.h>
 #include <sound/soc.h>
 
-#include "../common/mtk-afe-fe-dai.h"
-#include "../common/mtk-afe-platform-driver.h"
+#include <sound/soc/mediatek/common/mtk-afe-fe-dai.h>
+#include <sound/soc/mediatek/common/mtk-afe-platform-driver.h>
 
 #include "mt6789-afe-common.h"
 

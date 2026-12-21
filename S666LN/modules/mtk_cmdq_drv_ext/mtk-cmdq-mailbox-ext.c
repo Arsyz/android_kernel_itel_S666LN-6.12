@@ -229,7 +229,7 @@ struct gce_plat {
 };
 
 #if IS_ENABLED(CMDQ_MMPROFILE_SUPPORT)
-#include "../misc/mediatek/mmp/mmprofile.h"
+#include <drivers/misc/mediatek/mmp/mmprofile.h>
 
 #define MMP_THD(t, c)	((t)->idx | ((c)->hwid << 5))
 #endif

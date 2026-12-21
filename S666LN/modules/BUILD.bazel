@@ -3785,7 +3785,7 @@ ddk_module(
 ddk_module(
     name = "S666LN_ufs_screen",
     srcs = [
-        "S666LN_ufs_screen/S666LN_ufs_screen.c",
+        "S666LN_ufs_screen/X6837_ufs_screen.c",
     ],
     out = "S666LN_ufs_screen.ko",
     hdrs = glob([
@@ -8972,6 +8972,22 @@ ddk_module(
 )
 
 ddk_module(
+    name = "panel_s666ln",
+    srcs = ["panel_s666ln/panel_s666ln.c"],
+    out = "panel_s666ln.ko",
+    hdrs = ["panel_s666ln/commands.h"],
+    kernel_build = "//common/S666LN:S666LN",
+    includes = ["include", "include/include/uapi"],
+    copts = _S666LN_COPTS,
+    deps = [
+        ":S666LN_headers",
+        ":mtk_panel_ext",
+        ":tran_touch",
+        ":tran_drm_panel_i2c",
+    ],
+)
+
+ddk_module(
     name = "il77600a_fhdp_dsi_vdo_tm_tm_120hz_x6837",
     srcs = [
         "panel_il77600a_fhdp_dsi_vdo_tm_tm_120hz_x6837/il77600a_fhdp_dsi_vdo_tm_tm_120hz_x6837.c",
@@ -10131,8 +10147,7 @@ kernel_module_group(
         ":tran_otg",
         ":smart_charging",
         ":prop_ta_class",
-        ":ft8725_fhdp_dsi_vdo_lce_inx_120hz_x6837",
-        ":ft8725_fhdp_dsi_vdo_txd_inx_120hz_x6837",
+        ":panel_s666ln",
         ":tran_drm_panel_i2c",
         ":tran_touch",
         ":ilitek_common",
@@ -10242,8 +10257,6 @@ kernel_module_group(
         ":hf_manager",
         ":i2c_mt65xx",
         ":imgsensor_isp6s",
-        ":il77600a_fhdp_dsi_vdo_tm_tm_120hz_x6837",
-        ":ili7807s_fhdp_dsi_vdo_tm_tm_120hz_x6837",
         ":iommu_debug",
         ":iommu_gz",
         ":iommu_secure",

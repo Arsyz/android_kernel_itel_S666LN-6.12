@@ -9,9 +9,9 @@ struct fts_ts_data *fts_data;
 extern struct spi_driver fts_ts_spi_driver;
 extern int fts_test_init(struct fts_ts_data *ts_data);
 
-/* chip identification of the FT8725 (fts_get_ic_information) */
-#define FTS_CHIP_ID_H	0x87
-#define FTS_CHIP_ID_L	0x25
+/* FT8057S ROM ID and IC type from the Transsion no-flash chip table. */
+#define FTS_CHIP_ID_H	0x80
+#define FTS_CHIP_ID_L	0x57
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                            */
@@ -425,7 +425,7 @@ irqreturn_t fts_irq_handler(int irq, void *data)
 
 	ts_data->intr_jiffies = jiffies;
 	if (ts_data->prc_support && !ts_data->prc_scheduled && !ts_data->suspended) {
-		queue_delayed_work_on(0x20, ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
+		queue_delayed_work(ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
 		ts_data->prc_scheduled = true;
 	}
 
@@ -680,8 +680,6 @@ static int fts_get_ic_information(struct fts_ts_data *ts_data)
 		fts_reset_proc(0);
 		mdelay(12);
 
-		cmd[0] = 0x55;
-		cmd[1] = 0xaa;
 		cmd[0] = 0xaa;
 		cmd[1] = 0x55;
 		ret = fts_write(cmd, 2);
@@ -702,7 +700,7 @@ static int fts_get_ic_information(struct fts_ts_data *ts_data)
 		if (id[0] == FTS_CHIP_ID_H && (id[1] & 0x7f) == FTS_CHIP_ID_L) {
 			ts_data->chip_id_h = id[0];
 			ts_data->chip_id_l = id[1];
-			ts_data->ic_type = 0x29;
+			ts_data->ic_type = 0x28;
 			FTS_INFO("get ic information, chip id = 0x%02x%02x(cid type=0x%x)", FTS_CHIP_ID_H,
 				 FTS_CHIP_ID_L, ts_data->cid_type);
 			return 0;

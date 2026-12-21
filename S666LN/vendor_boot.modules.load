@@ -5,7 +5,6 @@ mtk_boot_common.ko
 aee_aed.ko
 aee_hangdet.ko
 mtk_printk_ctrl.ko
-log_store.ko
 nvmem_mtk_devinfo.ko
 mtk_wdt.ko
 sec_rng.ko
@@ -80,10 +79,7 @@ mtk_mml.ko
 mtk_panel_ext.ko
 tran_drm_panel_i2c.ko
 tran_touch.ko
-ili7807s_fhdp_dsi_vdo_tm_tm_120hz_x6837.ko
-ft8725_fhdp_dsi_vdo_txd_inx_120hz_x6837.ko
-ft8725_fhdp_dsi_vdo_lce_inx_120hz_x6837.ko
-il77600a_fhdp_dsi_vdo_tm_tm_120hz_x6837.ko
+panel_s666ln.ko
 drm_dma_helper.ko
 drm_display_helper.ko
 mediatek_drm.ko

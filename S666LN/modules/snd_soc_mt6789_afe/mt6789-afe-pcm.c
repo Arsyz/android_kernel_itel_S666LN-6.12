@@ -17,12 +17,12 @@
 #include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
 #include "mtk_sip_svc_ext.h"
 
-#include "../common/mtk-afe-debug.h"
-#include "../common/mtk-afe-platform-driver.h"
-#include "../common/mtk-afe-fe-dai.h"
-#include "../common/mtk-sp-pcm-ops.h"
-#include "../common/mtk-sram-manager.h"
-#include "../common/mtk-mmap-ion.h"
+#include <sound/soc/mediatek/common/mtk-afe-debug.h>
+#include <sound/soc/mediatek/common/mtk-afe-platform-driver.h>
+#include <sound/soc/mediatek/common/mtk-afe-fe-dai.h>
+#include <sound/soc/mediatek/common/mtk-sp-pcm-ops.h>
+#include <sound/soc/mediatek/common/mtk-sram-manager.h>
+#include <sound/soc/mediatek/common/mtk-mmap-ion.h>
 
 #include "mt6789-afe-common.h"
 #include "mt6789-afe-clk.h"

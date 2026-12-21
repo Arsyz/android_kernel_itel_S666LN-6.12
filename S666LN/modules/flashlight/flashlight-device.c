@@ -83,11 +83,13 @@ const struct flashlight_device_id flashlight_id[] = {
 	{0, 0, 0, "flashlights-lm3642", 0, 0},
 };
 #else
-/* this device: OCP81375 dual-channel LED driver, main and sub flash */
+/* The two strobe variants share an I2C address. Only the detected one binds. */
 const struct flashlight_device_id flashlight_id[] = {
 	/* {TYPE, CT, PART, "NAME", CHANNEL, DECOUPLE} */
 	{0, 0, 0, "flashlights-ocp81375", 0, 1},
 	{1, 0, 0, "flashlights-ocp81375", 1, 1},
+	{0, 0, 0, "flashlights-aw36515", 1, 1},
+	{1, 0, 0, "flashlights-aw36515", 0, 1},
 };
 #endif
 

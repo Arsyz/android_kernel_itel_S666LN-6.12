@@ -24,8 +24,8 @@ struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
 	{IMX386_MONO_SENSOR_ID, 0xA0, Common_read_region},
 	/*B+B. No Cal data for main2 OV8856*/
 	{S5K2P7_SENSOR_ID, 0xA0, Common_read_region},
-	{S5KHM6SX_SENSOR_ID, 0xA0, Common_read_region, 0x4000},
-	{GC32E1_SENSOR_ID, 0xA2, Common_read_region, 0x4000},
+	{HI5022Q_SENSOR_ID, 0xA0, Common_read_region, 0x4000},
+	{S5KJN1_SENSOR_ID, 0xA0, Common_read_region, 0x4000},
 #ifdef SUPPORT_S5K4H7
 	{S5K4H7_SENSOR_ID, 0xA0, zte_s5k4h7_read_region},
 	{S5K4H7SUB_SENSOR_ID, 0xA0, zte_s5k4h7_sub_read_region},

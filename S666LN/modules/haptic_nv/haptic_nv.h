@@ -376,6 +376,7 @@ enum aw_haptic_protect_config {
 enum aw_haptic_ram_file_num {
 	AW862X_RAM_FILE = 0,
 	AW862XX_RAM_FILE = 1,
+	AW8622X_RS4_RAM_FILE = 2,
 };
 
 enum aw_haptic_pin {
@@ -542,6 +543,7 @@ struct aw_haptic {
 	uint8_t activate_mode;
 	uint8_t ram_vbat_comp;
 	uint8_t seq[AW_SEQUENCER_SIZE];
+	uint8_t effect_seq[2];
 	uint8_t loop[AW_SEQUENCER_SIZE];
 	uint8_t trim_lra_boundary;
 #ifdef AW_DOUBLE

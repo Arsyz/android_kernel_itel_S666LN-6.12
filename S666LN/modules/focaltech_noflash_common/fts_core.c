@@ -60,7 +60,7 @@ int fts_reset_proc(int hdelayms)
 {
 	FTS_DEBUG("tp reset");
 	gpiod_direction_output_raw(gpio_to_desc(fts_data->pdata->reset_gpio), 0);
-	msleep(1);
+	usleep_range(2000, 2500);
 	gpiod_direction_output_raw(gpio_to_desc(fts_data->pdata->reset_gpio), 1);
 	if (hdelayms)
 		msleep(hdelayms);
@@ -634,7 +634,10 @@ static int fts_gpio_configure(struct fts_ts_data *ts_data)
 	struct fts_ts_platform_data *pdata = ts_data->pdata;
 	int ret;
 
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200) {
+	if (pdata->irq_gpio < 0 || pdata->reset_gpio < 0)
+		return pdata->irq_gpio < 0 ? pdata->irq_gpio : pdata->reset_gpio;
+
+	if (gpio_is_valid(pdata->irq_gpio)) {
 		ret = gpio_request(pdata->irq_gpio, "fts_irq_gpio");
 		if (ret) {
 			FTS_ERROR("[GPIO]irq gpio request failed");
@@ -647,7 +650,7 @@ static int fts_gpio_configure(struct fts_ts_data *ts_data)
 		}
 	}
 
-	if (pdata->reset_gpio >= 0 && pdata->reset_gpio < 0x200) {
+	if (gpio_is_valid(pdata->reset_gpio)) {
 		ret = gpio_request(pdata->reset_gpio, "fts_reset_gpio");
 		if (ret) {
 			FTS_ERROR("[GPIO]reset gpio request failed");
@@ -663,13 +666,13 @@ static int fts_gpio_configure(struct fts_ts_data *ts_data)
 	return 0;
 
 err_irq:
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200)
+	if (gpio_is_valid(pdata->irq_gpio))
 		gpio_free(pdata->irq_gpio);
 err:
 	return ret;
 }
 
-/* noflash chips answer in boot mode right after a reset: boot-id command 0xAA55, id at reg 0x90 */
+/* FT8057S ROM: send 55 AA after reset, then read the ID at 90. */
 static int fts_get_ic_information(struct fts_ts_data *ts_data)
 {
 	u8 cmd[2], id[2] = { 0 };
@@ -678,10 +681,10 @@ static int fts_get_ic_information(struct fts_ts_data *ts_data)
 	ts_data->dummy_byte_valid = true;
 	for (cnt = 0; cnt < 3; cnt++) {
 		fts_reset_proc(0);
-		mdelay(12);
+		mdelay(12 + cnt * 8);
 
-		cmd[0] = 0xaa;
-		cmd[1] = 0x55;
+		cmd[0] = 0x55;
+		cmd[1] = 0xaa;
 		ret = fts_write(cmd, 2);
 		if (ret < 0) {
 			FTS_ERROR("start cmd write fail");
@@ -690,7 +693,7 @@ static int fts_get_ic_information(struct fts_ts_data *ts_data)
 		}
 		msleep(12);
 		cmd[0] = 0x90;
-		ret = fts_read(cmd, ts_data->dummy_byte_valid ? 1 : 4, id, 2);
+		ret = fts_read(cmd, 1, id, 2);
 		if (ret < 0 || !id[0] || !id[1]) {
 			FTS_ERROR("read boot id fail,read:0x%02x%02x", id[0], id[1]);
 			FTS_DEBUG("read boot id fail,retry:%d", cnt);
@@ -840,9 +843,9 @@ int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 	return 0;
 
 err_gpio:
-	if (pdata->reset_gpio >= 0 && pdata->reset_gpio < 0x200)
+	if (gpio_is_valid(pdata->reset_gpio))
 		gpio_free(pdata->reset_gpio);
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200)
+	if (gpio_is_valid(pdata->irq_gpio))
 		gpio_free(pdata->irq_gpio);
 err_buf:
 	kfree(ts_data->touch_buf);
@@ -883,9 +886,9 @@ int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 	if (ts_data->ts_workqueue)
 		destroy_workqueue(ts_data->ts_workqueue);
 
-	if (pdata->reset_gpio >= 0 && pdata->reset_gpio < 0x200)
+	if (gpio_is_valid(pdata->reset_gpio))
 		gpio_free(pdata->reset_gpio);
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200)
+	if (gpio_is_valid(pdata->irq_gpio))
 		gpio_free(pdata->irq_gpio);
 
 	kfree(ts_data->touch_buf);

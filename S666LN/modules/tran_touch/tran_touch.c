@@ -207,6 +207,8 @@ int register_ts_controller(struct tran_controller *controller)
 {
 	struct controller_node *node;
 
+	if (!g_tran_ts.init_wq)
+		return -ENODEV;
 	if (!controller || g_tran_ts.boot_mode == TRAN_NOT_RUN_MODE) {
 		TPD_INFO("Don't register reason %s\n",
 			 controller ? "TRAN_NOT_RUN_MODE" : "controller is null");
@@ -225,8 +227,8 @@ int register_ts_controller(struct tran_controller *controller)
 	list_add_tail(&node->list, &g_tran_ts.controller_list);
 	mutex_unlock(&g_tran_ts.list_lock);
 
-	if (!queue_work(g_tran_ts.init_wq, &g_tran_ts.match_work))
-		TPD_ERROR("touch device queue_work failed\n\n");
+	/* Both suppliers can register before the same pending check runs. */
+	queue_work(g_tran_ts.init_wq, &g_tran_ts.match_work);
 	return 0;
 }
 EXPORT_SYMBOL_GPL(register_ts_controller);
@@ -1575,7 +1577,6 @@ static int tpd_probe(struct platform_device *pdev)
 		return 0;
 	}
 
-	INIT_WORK(&g_tran_ts.match_work, controller_match_work);
 	INIT_WORK(&g_tran_ts.resume_work, dsp_event_callback);
 	INIT_WORK(&g_tran_ts.usb_work, usb_event_callback);
 	init_completion(&g_tran_ts.init_done);
@@ -1651,6 +1652,10 @@ static int __init tpd_device_init(void)
 	}
 
 	g_tran_ts.init_wq = create_singlethread_workqueue("tpd_init_queue");
+	if (!g_tran_ts.init_wq)
+		return -ENOMEM;
+	mutex_init(&g_tran_ts.list_lock);
+	INIT_WORK(&g_tran_ts.match_work, controller_match_work);
 	INIT_WORK(&g_tran_ts.init_work, tpd_init_work_callback);
 	if (!queue_work(g_tran_ts.init_wq, &g_tran_ts.init_work))
 		TPD_ERROR("touch device queue_work failed res:%d\n\n", 0);

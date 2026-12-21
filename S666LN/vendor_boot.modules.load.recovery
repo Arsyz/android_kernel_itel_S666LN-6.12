@@ -141,3 +141,7 @@ tran_usb_ctrl.ko
 usb_switch_evo.ko
 tran_water_detect.ko
 pmic_lvsys_notify.ko
+tkcore.ko
+spi_mt65xx.ko
+td4160.ko
+focaltech_noflash_common.ko

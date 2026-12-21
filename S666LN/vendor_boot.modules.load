@@ -143,6 +143,7 @@ smart_charging.ko
 tran_auto_test.ko
 pca_rfc_ta.ko
 hl7138.ko
+sc8548.ko
 mtk_tran_tc30.ko
 mtk_tran_hvdcp20.ko
 mtk_pep50.ko

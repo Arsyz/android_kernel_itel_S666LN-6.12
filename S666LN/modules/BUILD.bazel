@@ -1749,7 +1749,6 @@ ddk_module(
     includes = [
         "cpudvfs",
         "include/include",
-        "include/drivers/misc/mediatek/cpufreq_lite",
     ],
     copts = _S666LN_COPTS,
     deps = [":S666LN_headers"],

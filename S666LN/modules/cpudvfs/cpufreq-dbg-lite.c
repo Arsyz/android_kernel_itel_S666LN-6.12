@@ -24,8 +24,8 @@
 #include <linux/sched.h>
 #include <linux/seq_file.h>
 #include <linux/uaccess.h>
-#include "../mcupm/include/mcupm_driver.h"
-#include "../mcupm/include/mcupm_ipi_id.h"
+#include <drivers/misc/mediatek/mcupm/include/mcupm_driver.h>
+#include <drivers/misc/mediatek/mcupm/include/mcupm_ipi_id.h>
 #include "cpufreq-dbg-lite.h"
 
 #ifdef pr_fmt

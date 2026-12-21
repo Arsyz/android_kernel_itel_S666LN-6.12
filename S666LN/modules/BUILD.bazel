@@ -2347,6 +2347,17 @@ ddk_module(
 )
 
 ddk_module(
+    name = "flashlights-aw36515",
+    srcs = ["flashlight/aw36515.c"],
+    out = "flashlights-aw36515.ko",
+    hdrs = ["flashlight/flashlight-core.h", "flashlight/flashlight.h"],
+    kernel_build = "//common/S666LN:S666LN",
+    includes = ["flashlight", "include"],
+    copts = _S666LN_COPTS,
+    deps = [":S666LN_headers", ":flashlight"],
+)
+
+ddk_module(
     name = "ocp81375",
     srcs = [
         "flashlight-ocp81375/ocp81375.c",
@@ -2850,9 +2861,7 @@ ddk_module(
         "imgsensor_isp6s/common/v1_1/imgsensor_proc.c",
         "imgsensor_isp6s/common/v1_1/imgsensor_pwr_seq.c",
         "imgsensor_isp6s/common/v1_1/imgsensor_sensor_list.c",
-        "imgsensor_isp6s/common/v1_1/s5khm6sx_mipi_raw/s5khm6sxmipiraw_Sensor.c",
-        "imgsensor_isp6s/common/v1_1/gc32e1_mipi_raw/gc32e1mipi_Sensor.c",
-        "imgsensor_isp6s/common/v1_1/gc02m1macro_mipi_raw/gc02m1macromipi_Sensor.c",
+        "imgsensor_isp6s/common/v1_1/rs4_sensors.c",
         "imgsensor_isp6s/common/v1_1/seninf_clk.c",
         "imgsensor_isp6s/common/v1_1/seninf.c",
         "imgsensor_isp6s/common/v1_1/camera_hw/imgsensor_cfg_table.c",
@@ -2882,9 +2891,6 @@ ddk_module(
         "imgsensor_isp6s/isp6s/seninf",
         "imgsensor_isp6s/common/v1_1/n3d_fsync",
         "imgsensor_isp6s/common/v1_1/n3d_fsync/frame-sync",
-        "imgsensor_isp6s/common/v1_1/s5khm6sx_mipi_raw",
-        "imgsensor_isp6s/common/v1_1/gc32e1_mipi_raw",
-        "imgsensor_isp6s/common/v1_1/gc02m1macro_mipi_raw",
         "include",
     ],
     local_defines = [
@@ -2893,9 +2899,9 @@ ddk_module(
         "SENINF_USE_RPM",
         "DFS_CTRL_BY_OPP",
         "SENINF_N3D_SUPPORT",
-        "S5KHM6SX_MIPI_RAW",
-        "GC32E1_MIPI_RAW",
-        "GC02M1MACRO_MIPI_RAW",
+        "HI5022Q_MIPI_RAW",
+        "S5KJN1_MIPI_RAW",
+        "GC08A8_MIPI_RAW",
     ],
     copts = _S666LN_COPTS,
     deps = [":S666LN_headers"],
@@ -10269,6 +10275,7 @@ kernel_module_group(
         ":fhctl",
         ":flashlight",
         ":flashlights-dummy-gpio",
+        ":flashlights-aw36515",
         ":fmradio_drv_mt6631_6635",
         ":ged",
         ":gps_drv_stp",

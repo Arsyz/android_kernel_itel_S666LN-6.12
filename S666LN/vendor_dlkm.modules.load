@@ -93,6 +93,7 @@ camera_dip_isp6s.ko
 imgsensor_isp6s.ko
 tran_faceguard.ko
 flashlight.ko
+flashlights-aw36515.ko
 flashlights-dummy-gpio.ko
 mtk_vcodec_common.ko
 mtk-vcu.ko

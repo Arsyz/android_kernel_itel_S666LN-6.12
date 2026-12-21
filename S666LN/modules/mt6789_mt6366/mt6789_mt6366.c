@@ -11,17 +11,17 @@
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
 
-#include "../common/mtk-afe-platform-driver.h"
+#include <sound/soc/mediatek/common/mtk-afe-platform-driver.h>
 #include "mt6789-afe-common.h"
 #include "mt6789-afe-clk.h"
 #include "mt6789-afe-gpio.h"
-#include "../../codecs/mt6358.h"
+#include <sound/soc/codecs/mt6358.h>
 
 #if IS_ENABLED(CONFIG_SND_SOC_MT6366_ACCDET)
-#include "../../codecs/mt6358-accdet.h"
+#include <sound/soc/codecs/mt6358-accdet.h>
 #endif
 
-#include "../common/mtk-sp-spk-amp.h"
+#include <sound/soc/mediatek/common/mtk-sp-spk-amp.h>
 
 /* prize added by pengzhipeng, fs1599, 20221103-start */
 #if IS_ENABLED(CONFIG_SND_SOC_FS1599)

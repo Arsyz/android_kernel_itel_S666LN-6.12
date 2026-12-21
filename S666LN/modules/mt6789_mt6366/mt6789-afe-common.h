@@ -13,7 +13,7 @@
 #include <linux/regmap.h>
 #include <mt-plat/aee.h>
 #include "mt6789-reg.h"
-#include "../common/mtk-base-afe.h"
+#include <sound/soc/mediatek/common/mtk-base-afe.h>
 
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #define AUDIO_AEE(message) \

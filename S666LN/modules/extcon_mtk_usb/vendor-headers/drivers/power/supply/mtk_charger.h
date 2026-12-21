@@ -17,8 +17,8 @@
 
 //prize begin
 #if IS_ENABLED(CONFIG_DRM_MEDIATEK)
-#include "../../gpu/drm/mediatek/mediatek_v2/mtk_panel_ext.h"
-#include "../../gpu/drm/mediatek/mediatek_v2/mtk_disp_notify.h"
+#include <drivers/gpu/drm/mediatek/mediatek_v2/mtk_panel_ext.h>
+#include <drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_notify.h>
 #endif
 //prize end
 

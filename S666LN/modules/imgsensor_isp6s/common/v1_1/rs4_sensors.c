@@ -41,7 +41,7 @@ static struct rs4_sensor hi = SENSOR_DATA(hi5022q, HI5022Q_SENSOR_ID, 0x0716, 0x
 static struct rs4_sensor jn = SENSOR_DATA(s5kjn1, S5KJN1_SENSOR_ID, 0x0000, 0x20, 4);
 static struct rs4_sensor gc = SENSOR_DATA(gc08a8, GC08A8_SENSOR_ID, 0x03f0, 0x62, 3);
 
-static bool rs4_detect(struct rs4_sensor *s)
+static bool rs4_detect_at(struct rs4_sensor *s, u16 addr)
 {
 	int retry, i;
 	u16 id = 0;
@@ -52,17 +52,32 @@ static bool rs4_detect(struct rs4_sensor *s)
 			u16 reg = s->id_reg + i;
 			u8 cmd[] = { reg >> 8, reg }, value;
 
-			if (iReadRegI2CTiming(cmd, 2, &value, 1, s->addr, 400))
+			if (iReadRegI2CTiming(cmd, 2, &value, 1, addr, 400))
 				break;
 			id = (id << 8) | value;
 		}
 		if (i == 2 && id == s->id) {
-			pr_info("RS4 camera: detected %04x at %02x\n", id, s->addr);
+			s->addr = addr;
+			pr_info("RS4 camera: detected %04x at %02x\n", id, addr);
 			return true;
 		}
 	}
 	pr_info("RS4 camera: expected %04x at %02x, read %04x (%d bytes)\n",
-		s->id, s->addr, id, i);
+		s->id, addr, id, i);
+	return false;
+}
+
+static bool rs4_detect(struct rs4_sensor *s)
+{
+	/* GC08A8 ID reads in the S666LN 5.10 driver, in probe order. */
+	static const u16 gc_addrs[] = { 0x62, 0x20, 0x22, 0x24 };
+	unsigned int i;
+
+	if (s != &gc)
+		return rs4_detect_at(s, s->addr);
+	for (i = 0; i < ARRAY_SIZE(gc_addrs); i++)
+		if (rs4_detect_at(s, gc_addrs[i]))
+			return true;
 	return false;
 }
 
@@ -76,8 +91,11 @@ static int rs4_table(struct rs4_sensor *s, const u8 *data, unsigned int size)
 	while (size) {
 		chunk = min(size, 64U * s->width);
 		memcpy(buf, data, chunk);
-		if (iBurstWriteReg_multi(buf, chunk, s->addr, s->width, 400))
+		if (iBurstWriteReg_multi(buf, chunk, s->addr, s->width, 400)) {
+			pr_err("RS4 camera %04x: burst failed at %02x%02x, remaining %u\n",
+			       s->id, buf[0], buf[1], size);
 			return -EIO;
+		}
 		size -= chunk;
 		data += chunk;
 	}
@@ -127,6 +145,7 @@ static int rs4_stream(struct rs4_sensor *s, bool on)
 
 	if (!ret)
 		msleep(10);
+	pr_info("RS4 camera %04x: stream=%d ret=%d\n", s->id, on, ret);
 	return ret;
 }
 
@@ -149,6 +168,8 @@ static u32 rs4_control(struct rs4_sensor *s, unsigned int index)
 	    (s == &jn && rs4_write(s, 0x0101, 0, true)))
 		return ERROR_SENSOR_CONNECT_FAIL;
 	s->mode = m;
+	pr_info("RS4 camera %04x: scenario %u, %ux%u\n", s->id, index,
+		m->crop.w2_tg_size, m->crop.h2_tg_size);
 	s->min_frame = s->frame = m->frame;
 	s->shutter = 0;
 	return ERROR_NONE;
@@ -176,6 +197,7 @@ static u32 rs4_info(struct rs4_sensor *s, MSDK_SENSOR_INFO_STRUCT *info)
 		.AEISPGainDelayFrame = 2, .FrameTimeDelayFrame = s == &hi ? 1 : 2,
 		.MIPIDataLowPwr2HighSpeedSettleDelayCount = 85,
 		.SensorPacketECCOrder = 1, .SensorModeNum = s->count,
+		.PDAF_Support = s == &gc ? 0 : 2,
 	};
 	return ERROR_NONE;
 }
@@ -227,6 +249,35 @@ static int rs4_expose(struct rs4_sensor *s, u64 lines, u32 frame)
 			    rs4_write(s, 0x0704, 0, false));
 }
 
+/* Legacy CSI-2 RAW10 and phase data descriptors from the RS4 sensor HAL ABI. */
+static const struct SENSOR_VC_INFO_STRUCT hi_vc = {
+	.VC_Num = 2, .VC_PixelNum = 10,
+	.VC0_DataType = 0x2b, .VC0_SIZEH = 4096, .VC0_SIZEV = 3072,
+	.VC2_DataType = 0x30, .VC2_SIZEH = 1280, .VC2_SIZEV = 1536,
+};
+
+static const struct SENSOR_VC_INFO_STRUCT jn_vc = {
+	.VC_Num = 3, .VC_PixelNum = 10, .EXPO_Ratio = 8, .ODValue = 64,
+	.VC0_DataType = 0x2b, .VC0_SIZEH = 4080, .VC0_SIZEV = 3072,
+	.VC1_SIZEH = 640, .VC1_SIZEV = 1,
+	.VC2_ID = 1, .VC2_DataType = 0x30, .VC2_SIZEH = 636, .VC2_SIZEV = 3056,
+	.VC3_ID = 3,
+};
+
+static const struct SET_PD_BLOCK_INFO_T hi_pd = {
+	.i4PitchX = 8, .i4PitchY = 8, .i4PairNum = 4, .i4SubBlkW = 8, .i4SubBlkH = 2,
+	.i4PosL = { {1, 0}, {3, 3}, {7, 4}, {5, 7} },
+	.i4PosR = { {0, 0}, {2, 3}, {6, 4}, {4, 7} },
+	.iMirrorFlip = 3, .i4BlockNumX = 512, .i4BlockNumY = 384,
+};
+
+static const struct SET_PD_BLOCK_INFO_T jn_pd = {
+	.i4PitchX = 8, .i4PitchY = 8, .i4PairNum = 4, .i4SubBlkW = 8, .i4SubBlkH = 2,
+	.i4PosL = { {0, 0}, {2, 3}, {4, 7}, {6, 4} },
+	.i4PosR = { {1, 0}, {3, 3}, {5, 7}, {7, 4} },
+	.i4BlockNumX = 508, .i4BlockNumY = 382,
+};
+
 static u32 rs4_feature(struct rs4_sensor *s, MSDK_SENSOR_FEATURE_ENUM feature,
 		       u8 *data, u32 *len)
 {
@@ -246,6 +297,8 @@ static u32 rs4_feature(struct rs4_sensor *s, MSDK_SENSOR_FEATURE_ENUM feature,
 		*out = rs4_detect(s) ? s->id : U32_MAX;
 		return *out == U32_MAX ? ERROR_SENSOR_CONNECT_FAIL : ERROR_NONE;
 	case SENSOR_FEATURE_GET_CROP_INFO:
+	case SENSOR_FEATURE_GET_VC_INFO:
+	case SENSOR_FEATURE_GET_PDAF_INFO:
 	case SENSOR_FEATURE_GET_MIPI_PIXEL_RATE:
 	case SENSOR_FEATURE_GET_PIXEL_CLOCK_FREQ_BY_SCENARIO:
 	case SENSOR_FEATURE_GET_PERIOD_BY_SCENARIO:
@@ -259,6 +312,19 @@ static u32 rs4_feature(struct rs4_sensor *s, MSDK_SENSOR_FEATURE_ENUM feature,
 		m = &s->modes[args[0] < s->count ? args[0] : 0];
 		if (!args[1])
 			return ERROR_INVALID_PARA;
+		if (feature == SENSOR_FEATURE_GET_VC_INFO) {
+			if (s != &gc)
+				memcpy((void *)(uintptr_t)args[1], s == &hi ? &hi_vc : &jn_vc,
+				       sizeof(hi_vc));
+			break;
+		}
+		if (feature == SENSOR_FEATURE_GET_PDAF_INFO) {
+			if (s != &gc && args[0] < s->count && args[0] != 3 && args[0] != 4 &&
+			    !(s == &jn && args[0] == 8))
+				memcpy((void *)(uintptr_t)args[1], s == &hi ? &hi_pd : &jn_pd,
+				       sizeof(hi_pd));
+			break;
+		}
 		if (feature == SENSOR_FEATURE_GET_CROP_INFO) {
 			memcpy((void *)(uintptr_t)args[1], &m->crop, sizeof(m->crop));
 			break;
@@ -273,6 +339,8 @@ static u32 rs4_feature(struct rs4_sensor *s, MSDK_SENSOR_FEATURE_ENUM feature,
 			value = m->fps;
 		else if (feature == SENSOR_FEATURE_GET_OFFSET_TO_START_OF_EXPOSURE && s == &jn)
 			value = 4900000;
+		else if (feature == SENSOR_FEATURE_GET_SENSOR_PDAF_CAPACITY)
+			value = (s != &gc && args[0] <= 2) || (s == &jn && args[0] == 5);
 		*(u32 *)(uintptr_t)args[1] = value;
 		break;
 	case SENSOR_FEATURE_GET_PERIOD:
@@ -367,9 +435,8 @@ static u32 rs4_feature(struct rs4_sensor *s, MSDK_SENSOR_FEATURE_ENUM feature,
 		ret = rs4_stream(s, false);
 		break;
 	case SENSOR_FEATURE_SET_STREAMING_RESUME:
-		if (*len < sizeof(*args))
-			return ERROR_INVALID_PARA;
-		if (args[0])
+		/* A short resume request has no 64-bit shutter override. */
+		if (*len >= sizeof(*args) && args[0])
 			ret = rs4_expose(s, args[0], 0);
 		if (!ret)
 			ret = rs4_stream(s, true);

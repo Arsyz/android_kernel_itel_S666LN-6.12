@@ -84,20 +84,22 @@ int fts_gesture_suspend(struct fts_ts_data *ts_data)
 	u8 cmd = FTS_REG_GESTURE_EN, state = 0xff;
 	int i;
 
-	if (irq_set_irq_wake(ts_data->irq, 1))
-		FTS_DEBUG("enable_irq_wake(irq:%d) fail", ts_data->irq);
-
 	for (i = 0; i < 5; i++) {
 		fts_gesture_write_enables();
 		msleep(1);
-		fts_read(&cmd, 1, &state, 1);
-		if (state == 1) {
+		if (!fts_read(&cmd, 1, &state, 1) && state == 1) {
+			int ret = irq_set_irq_wake(ts_data->irq, 1);
+
+			if (ret) {
+				FTS_ERROR("enable_irq_wake(irq:%d) failed: %d", ts_data->irq, ret);
+				return ret;
+			}
 			FTS_INFO("Enter into gesture(suspend) successfully");
 			return 0;
 		}
 	}
 	FTS_ERROR("make IC enter into gesture(suspend) fail,state:%x", state);
-	return 0;
+	return -EIO;
 }
 
 int fts_gesture_resume(struct fts_ts_data *ts_data)
@@ -222,11 +224,9 @@ static struct attribute_group fts_gesture_group = {
 	.attrs = fts_gesture_attrs,
 };
 
-int fts_gesture_init(struct fts_ts_data *ts_data)
+/* Advertise KEY_F13 (scan code 183, WAKEUP in mtk-tpd.kl) at registration. */
+void fts_gesture_input_caps(struct input_dev *input)
 {
-	struct input_dev *input = ts_data->input_dev;
-	int ret;
-
 	input_set_capability(input, EV_KEY, KEY_F13);
 	input_set_capability(input, EV_KEY, KEY_POWER);
 	input_set_capability(input, EV_KEY, KEY_U);
@@ -243,6 +243,11 @@ int fts_gesture_init(struct fts_ts_data *ts_data)
 	input_set_capability(input, EV_KEY, KEY_V);
 	input_set_capability(input, EV_KEY, KEY_C);
 	input_set_capability(input, EV_KEY, KEY_Z);
+}
+
+int fts_gesture_init(struct fts_ts_data *ts_data)
+{
+	int ret;
 
 	ret = sysfs_create_group(&ts_data->dev->kobj, &fts_gesture_group);
 	if (ret) {

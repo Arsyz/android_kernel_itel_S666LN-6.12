@@ -1562,6 +1562,53 @@ static char *sc8950_charger_supplied_to[] = {
 	"mtk-master-charger",
 };
 
+/* Health reads the online charger's input limits in uV/uA. DCP has no
+ * fixed PDO: use the operating VBUS and the active input current limit.
+ * Neither the battery current nor the adapter's nameplate rating applies.
+ */
+static int sc8950_dcp_limit(struct sc8950_info *info,
+			    enum power_supply_property psp,
+			    union power_supply_propval *val)
+{
+	struct power_supply *supply;
+	union power_supply_propval reading = {};
+	u32 ua;
+	int ret;
+
+	if (!READ_ONCE(info->attach) || READ_ONCE(info->boost_mode))
+		return -ENODATA;
+
+	if (psp == POWER_SUPPLY_PROP_VOLTAGE_MAX) {
+		/* The MediaTek PMIC publishes this particular reading in mV. */
+		supply = power_supply_get_by_name("mtk_charger_type");
+		if (IS_ERR_OR_NULL(supply))
+			return -ENODATA;
+		ret = power_supply_get_property(supply, POWER_SUPPLY_PROP_VOLTAGE_NOW,
+						&reading);
+		power_supply_put(supply);
+		if (ret || reading.intval <= 0 || reading.intval > INT_MAX / 1000)
+			return -ENODATA;
+		val->intval = reading.intval * 1000;
+		return 0;
+	}
+
+	/* The divider bypasses the switch charger's AICR during direct charge. */
+	supply = power_supply_get_by_name("mtk-mst-div-chg");
+	if (!IS_ERR_OR_NULL(supply)) {
+		ret = power_supply_get_property(supply, POWER_SUPPLY_PROP_CURRENT_MAX,
+						&reading);
+		power_supply_put(supply);
+		if (!ret && reading.intval > 0) {
+			val->intval = reading.intval;
+			return 0;
+		}
+	}
+	if (IS_ERR_OR_NULL(info->chg_dev) || sc8950_get_aicr(info->chg_dev, &ua) < 0)
+		return -ENODATA;
+	val->intval = ua;
+	return 0;
+}
+
 static int sc8950_charger_get_property(struct power_supply *psy,
 				       enum power_supply_property psp,
 				       union power_supply_propval *val)
@@ -1598,14 +1645,12 @@ static int sc8950_charger_get_property(struct power_supply *psy,
 		dev_dbg(info->dev, "%s: online = %d\n", __func__, val->intval);
 		return 0;
 	case POWER_SUPPLY_PROP_VOLTAGE_MAX:
-		if (info->psy_desc.type != POWER_SUPPLY_TYPE_USB)
-			return 0;
-		val->intval = 5000000;
-		return 0;
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
-		if (info->psy_desc.type != POWER_SUPPLY_TYPE_USB)
-			return 0;
-		val->intval = 500000;
+		val->intval = 0;
+		if (info->psy_desc.type == POWER_SUPPLY_TYPE_USB_DCP)
+			return sc8950_dcp_limit(info, psp, val);
+		if (info->psy_desc.type == POWER_SUPPLY_TYPE_USB)
+			val->intval = psp == POWER_SUPPLY_PROP_VOLTAGE_MAX ? 5000000 : 500000;
 		return 0;
 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT:
 		return sc8950_get_ichg(info->chg_dev, (u32 *)&val->intval);

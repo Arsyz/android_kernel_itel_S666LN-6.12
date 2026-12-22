@@ -164,7 +164,7 @@ static int pe50_get_prop(struct chg_alg_device *alg, enum chg_alg_props s, int *
 {
 	struct pe50_algo_info *info = alg->driver_data;
 	struct pe50_algo_data *data = info->data;
-	struct prop_ta_classdev *rfc_ta = prop_ta_device_get_by_name("rfc_ta");
+	struct prop_ta_classdev *rfc_ta;
 	struct pe50_hal *hal;
 	union power_supply_propval prop = {};
 	struct adapter_status sta = {};
@@ -172,6 +172,14 @@ static int pe50_get_prop(struct chg_alg_device *alg, enum chg_alg_props s, int *
 	int ret, i, max = 0;
 
 	switch ((int)s) {
+	case TRAN_ALG_PROP_PE5_INPUT_MA:
+		*value = 0;
+		if (READ_ONCE(data->inited) &&
+		    READ_ONCE(data->state) != PE50_ALGO_STOP &&
+		    (READ_ONCE(data->algo_num) == PE50_ALGO_NUM_RFC ||
+		     READ_ONCE(data->algo_num) == PE50_ALGO_NUM_PD))
+			*value = READ_ONCE(data->ita_setting);
+		break;
 	case PE50_PROP_TA_READY:
 		*value = data->ta_ready;
 		break;
@@ -198,7 +206,10 @@ static int pe50_get_prop(struct chg_alg_device *alg, enum chg_alg_props s, int *
 		*value = data->algo_num;
 		break;
 	case PE50_PROP_PPS_MAX_W:
+		rfc_ta = prop_ta_device_get_by_name("rfc_ta");
 		ret = prop_ta_device_get_power_limit(rfc_ta, value);
+		if (rfc_ta)
+			put_device(rfc_ta->dev);
 		if (ret < 0)
 			*value = -1;
 		break;

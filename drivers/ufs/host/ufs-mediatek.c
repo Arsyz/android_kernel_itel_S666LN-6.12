@@ -1206,8 +1206,8 @@ static int ufs_mtk_init(struct ufs_hba *hba)
 	if (host->caps & UFS_MTK_CAP_DISABLE_AH8)
 		hba->caps |= UFSHCD_CAP_HIBERN8_WITH_CLK_GATING;
 
-	if (host->caps & UFS_MTK_CAP_DISABLE_MCQ)
-		hba->quirks |= UFSHCD_QUIRK_BROKEN_LSDBS_CAP;
+	/* MT6789 UFSHCI 2.1 sets vendor bit in LSDBS cap position */
+	hba->quirks |= UFSHCD_QUIRK_BROKEN_LSDBS_CAP;
 
 	ufs_mtk_init_clocks(hba);
 
@@ -1399,12 +1399,12 @@ static int ufs_mtk_pwr_change_notify(struct ufs_hba *hba,
 				     struct ufs_pa_layer_attr *dev_req_params)
 {
 	int ret = 0;
-	static u32 reg;
 
 	switch (stage) {
 	case PRE_CHANGE:
 		if (ufshcd_is_auto_hibern8_supported(hba)) {
-			reg = ufshcd_readl(hba, REG_AUTO_HIBERNATE_IDLE_TIMER);
+			/* Block sysfs AHIT writes while we force AHIT off */
+			ufshcd_ahit_disable(hba);
 			ufs_mtk_auto_hibern8_disable(hba);
 		}
 		ret = ufs_mtk_pre_pwr_change(hba, dev_max_params,
@@ -1412,7 +1412,7 @@ static int ufs_mtk_pwr_change_notify(struct ufs_hba *hba,
 		break;
 	case POST_CHANGE:
 		if (ufshcd_is_auto_hibern8_supported(hba))
-			ufshcd_writel(hba, reg, REG_AUTO_HIBERNATE_IDLE_TIMER);
+			ufshcd_ahit_enable(hba);
 		break;
 	default:
 		ret = -EINVAL;

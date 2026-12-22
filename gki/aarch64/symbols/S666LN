@@ -2273,6 +2273,8 @@
   blk_queue_flag_set
   clk_round_rate
   regulator_set_mode
+  ufshcd_ahit_disable
+  ufshcd_ahit_enable
   ufshcd_delay_us
   ufshcd_dme_configure_adapt
   ufshcd_dme_get_attr

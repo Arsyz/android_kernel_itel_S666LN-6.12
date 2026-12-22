@@ -38,11 +38,6 @@
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 #include "../audio_scp/mtk-scp-audio-pcm.h"
 #endif
-//prize add by pengzhipeng 20230105 start
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-#include "../../codecs/fs1599/fsm_public.h"
-#endif
-//prize add by pengzhipeng 20230105 start
 //prize add by lipengpeng 20220607 start
 #if IS_ENABLED(CONFIG_SND_SOC_AW8839X)
 #include "../../codecs/aw883xx/aw883xx.h"
@@ -57,12 +52,6 @@ static int mtk_spk_i2s_out = MTK_SPK_I2S_3, mtk_spk_i2s_in = MTK_SPK_I2S_0;
 static unsigned int mtk_spk_out_ch;
 static struct mtk_spk_i2c_ctrl mtk_spk_list[MTK_SPK_TYPE_NUM] = {
 	[MTK_SPK_NOT_SMARTPA] = {
-//prize add by pengzhipeng 20230105 start
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-		.i2c_probe = exfsm_i2c_probe,
-		.i2c_remove = exfsm_i2c_remove,
-#endif
-//prize add by pengzhipeng 20230105 end
 		.codec_dai_name = "snd-soc-dummy-dai",
 		.codec_name = "snd-soc-dummy",
 	},
@@ -124,12 +113,6 @@ static int mtk_spk_i2c_probe(struct i2c_client *client)
 	const struct i2c_device_id *id = i2c_match_id(mtk_spk_i2c_id, client);
 
 	dev_info(&client->dev, "%s()\n", __func__);
-//prize add by pengzhipeng 20230105 start
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-#else
-	mtk_spk_type = 5;//prize add by lipengpeng 20220607
-#endif
-//prize add by pengzhipeng 20230105 end
 	for (i = 0; i < MTK_SPK_TYPE_NUM; i++) {
 		if (!mtk_spk_list[i].i2c_probe)
 			continue;
@@ -141,12 +124,6 @@ static int mtk_spk_i2c_probe(struct i2c_client *client)
 		printk("pzp mtk_spk_type=%d\n",mtk_spk_type);
 		break;
 	}
-//prize add by pengzhipeng 20230105 start
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-#else
-   mtk_spk_type = 5;//prize add by lipengpeng 20220607
-#endif
-//prize add by pengzhipeng 20230105 end
 	return ret;
 }
 
@@ -175,13 +152,8 @@ EXPORT_SYMBOL(mtk_spk_get_type);
 
 void mtk_spk_set_type(int spk_type)
 {
-//prize add by pengzhipeng 20230105 start
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-	mtk_spk_type = spk_type;//prize add by pengzhipeng 20230105
-#else
-	mtk_spk_type = 5;//prize add by lipengpeng 20220607
-#endif
-//prize add by pengzhipeng 20230105 end
+	if (spk_type >= 0 && spk_type < MTK_SPK_TYPE_NUM)
+		mtk_spk_type = spk_type;
 }
 EXPORT_SYMBOL(mtk_spk_set_type);
 
@@ -230,13 +202,8 @@ int mtk_spk_update_info(struct snd_soc_card *card,
 	int i2s_in_dai_link_idx = -1;
 	const int i2s_num = 2;
 	unsigned int i2s_set[2] = {0};
-//prize add by pengzhipeng 20230105 start
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599) || IS_ENABLED(CONFIG_SND_SOC_AW87XXX) || IS_ENABLED(CONFIG_SND_SOC_AW87XXX_V2_13_0)
+	/* RS4 uses analog FS1599 PAs, not the AW883xx I2S codec. */
 	mtk_spk_type = MTK_SPK_NOT_SMARTPA;
-#else
-    mtk_spk_type=5;//prize add by lipengpeng 20220607
-#endif
-//prize add by pengzhipeng 20230105 end
 	
 	if (mtk_spk_type == MTK_SPK_NOT_SMARTPA)
 		goto BYPASS_UPDATE;

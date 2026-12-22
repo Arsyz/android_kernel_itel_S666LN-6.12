@@ -4134,6 +4134,15 @@ ddk_module(
 )
 
 ddk_module(
+    name = "snd_soc_fs1599",
+    srcs = ["fs1599/rs4_fs1599.c"],
+    out = "snd_soc_fs1599.ko",
+    kernel_build = "//common/S666LN:S666LN",
+    includes = ["include"],
+    deps = [":S666LN_headers"],
+)
+
+ddk_module(
     name = "mt6789_mt6366",
     srcs = [
         "mt6789_mt6366/mt6789_mt6366.c",
@@ -4159,6 +4168,7 @@ ddk_module(
         ":S666LN_headers",
         ":mtk_sp_spk_amp",
         ":snd_soc_aw87xxx",
+        ":snd_soc_fs1599",
         ":snd_soc_mt6366",
         ":snd_soc_mt6789_afe",
     ],
@@ -10459,6 +10469,7 @@ kernel_module_group(
         ":snd_soc_rt5512",
         ":snd_soc_tfa98xx",
         ":snd_soc_aw87xxx",
+        ":snd_soc_fs1599",
         ":snd_soc_mt6366",
         ":snd_soc_mt6789_afe",
         ":snd_soc_mtk_common",

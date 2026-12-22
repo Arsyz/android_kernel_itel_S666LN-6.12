@@ -23,11 +23,7 @@
 
 #include <sound/soc/mediatek/common/mtk-sp-spk-amp.h>
 
-/* prize added by pengzhipeng, fs1599, 20221103-start */
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-#include "../../codecs/fs1599/fsm_public.h"
-#endif
-/* prize added by pengzhipeng, fs1599, 20221103-end */
+#include <rs4_fs1599.h>
 
 /*add by anhengxuan for aw87xxx audio PA,20220402,start*/
 #define CONFIG_SND_SOC_AW87XXX 1
@@ -138,11 +134,8 @@ static int mt6789_mt6366_spk_amp_event(struct snd_soc_dapm_widget *w,
 	switch (event) {
 	case SND_SOC_DAPM_POST_PMU:
 		/* spk amp on control */
-/* prize added by pengzhipeng, fs1599, 20221103-start */
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-		fsm_speaker_onn();
-#endif
-/* prize added by chenjiaxi, fs1599, 20221103-end */
+		if (!rs4_fs1599_power(true))
+			break;
 		/* both AW87xxx PAs, unless the HAL already selected a scene */
 		if (g_set_aw87xxx_scene) {
 			g_set_aw87xxx_scene = 0;
@@ -153,11 +146,7 @@ static int mt6789_mt6366_spk_amp_event(struct snd_soc_dapm_widget *w,
 		break;
 	case SND_SOC_DAPM_PRE_PMD:
 		/* spk amp off control */
-/* prize added by pengzhipeng, fs1599, 20221103-start */
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-		fsm_speaker_off();
-#endif
-/* prize added by pengzhipeng, fs1599, 20221103-end */
+		rs4_fs1599_power(false);
 		aw87xxx_set_profile(AW_DEV_0, aw_profile[1]);
 		aw87xxx_set_profile(AW_DEV_1, aw_profile[1]);
 		g_set_aw87xxx_scene = 0;
@@ -212,6 +201,12 @@ static int tran_aw87xxx_scene_put(struct snd_kcontrol *kcontrol,
 
 static const struct snd_kcontrol_new mt6789_mt6366_controls[] = {
 	SOC_DAPM_PIN_SWITCH(EXT_SPK_AMP_W_NAME),
+	SOC_SINGLE_EXT("FSM_Init", SND_SOC_NOPM, 0, 1, 0,
+		       rs4_fs1599_get, rs4_fs1599_put),
+	SOC_SINGLE_EXT("FSM_Scene", SND_SOC_NOPM, 0, 15, 0,
+		       rs4_fs1599_get, rs4_fs1599_put),
+	SOC_SINGLE_EXT("FSM_Stop", SND_SOC_NOPM, 0, 1, 0,
+		       rs4_fs1599_get, rs4_fs1599_put),
 	SOC_ENUM_EXT("MTK_SPK_TYPE_GET", mt6789_spk_type_enum[0],
 		     mt6789_spk_type_get, NULL),
 	SOC_ENUM_EXT("MTK_SPK_I2S_OUT_TYPE_GET", mt6789_spk_type_enum[1],
@@ -1370,11 +1365,6 @@ static int mt6789_mt6366_dev_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "%s snd_soc_register_card fail %d\n",
 			__func__, ret);
 
-/* prize added for adding kcontrols of foursemi fs1599N pa start */
-#if IS_ENABLED(CONFIG_SND_SOC_FS1599)
-	fsm_add_card_controls(card);
-#endif
-/* prize added for adding kcontrols of foursemi fs1599N pa end */
 	return ret;
 }
 

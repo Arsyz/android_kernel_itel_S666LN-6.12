@@ -589,7 +589,6 @@ EXPORT_SYMBOL_GPL(endoscope_init);
 struct mt63xx_accdet_data {
 	u32 base;
 	struct snd_soc_card card;
-	struct snd_soc_jack jack;
 	struct platform_device *pdev;
 	struct device *dev;
 	struct accdet_priv *data;
@@ -648,6 +647,23 @@ struct mt63xx_accdet_data {
 //drv Solve the problem that the headset is not recognized-pengzhipeng-20231107-end
 };
 static struct mt63xx_accdet_data *accdet;
+
+/* The sound card and PMIC can probe in either order. Keep the Android
+ * switch state across card registration, without dereferencing a PMIC
+ * instance that may still be waiting for its ADC or efuse provider.
+ */
+static DEFINE_MUTEX(jack_lock);
+static struct snd_soc_jack headset;
+static int jack_status;
+
+static void accdet_report(int report, int mask)
+{
+	mutex_lock(&jack_lock);
+	jack_status = (jack_status & ~mask) | (report & mask);
+	if (headset.jack)
+		snd_soc_jack_report(&headset, report, mask);
+	mutex_unlock(&jack_lock);
+}
 
 static struct head_dts_data accdet_dts;
 struct pwm_deb_settings *cust_pwm_deb;
@@ -1307,26 +1323,22 @@ static void send_key_event(u32 keycode, u32 flag)
 	case DW_KEY:
 		if (flag != 0)
 			report = SND_JACK_BTN_1;
-		snd_soc_jack_report(&accdet->jack, report,
-				SND_JACK_BTN_1);
+		accdet_report(report, SND_JACK_BTN_1);
 		break;
 	case UP_KEY:
 		if (flag != 0)
 			report = SND_JACK_BTN_2;
-		snd_soc_jack_report(&accdet->jack, report,
-				SND_JACK_BTN_2);
+		accdet_report(report, SND_JACK_BTN_2);
 		break;
 	case MD_KEY:
 		if (flag != 0)
 			report = SND_JACK_BTN_0;
-		snd_soc_jack_report(&accdet->jack, report,
-				SND_JACK_BTN_0);
+		accdet_report(report, SND_JACK_BTN_0);
 		break;
 	case AS_KEY:
 		if (flag != 0)
 			report = SND_JACK_BTN_3;
-		snd_soc_jack_report(&accdet->jack, report,
-				SND_JACK_BTN_3);
+		accdet_report(report, SND_JACK_BTN_3);
 		break;
 	}
 }
@@ -1337,41 +1349,15 @@ static void send_status_event(u32 cable_type, u32 status)
 
 	switch (cable_type) {
 	case HEADSET_NO_MIC:
-		if (status)
-			report = SND_JACK_HEADPHONE;
-		else
-			report = 0;
-		snd_soc_jack_report(&accdet->jack, report,
-				SND_JACK_HEADPHONE);
-		/* when plug 4-pole out, if both AB=3 AB=0 happen,3-pole plug
-		 * in will be incorrectly reported, then 3-pole plug-out is
-		 * reported,if no mantory 4-pole plug-out, icon would be
-		 * visible.
-		 */
-		if (status == 0) {
-			report = 0;
-			snd_soc_jack_report(&accdet->jack, report,
-					SND_JACK_MICROPHONE);
-		}
+		accdet_report(status ? SND_JACK_HEADPHONE : 0,
+			      SND_JACK_HEADSET | SND_JACK_LINEOUT);
 		pr_info("accdet HEADPHONE(3-pole) %s\n",
 			status ? "PlugIn" : "PlugOut");
 		break;
 	case HEADSET_MIC:
-		/* when plug 4-pole out, 3-pole plug out should also be
-		 * reported for slow plug-in case
-		 */
-		if (status == 0) {
-			report = 0;
-			snd_soc_jack_report(&accdet->jack, report,
-					SND_JACK_HEADPHONE);
-		}
-		if (status)
-			report = SND_JACK_MICROPHONE;
-		else
-			report = 0;
-
-		snd_soc_jack_report(&accdet->jack, report,
-				SND_JACK_MICROPHONE);
+		/* Report both switches together, including after slow insertion. */
+		accdet_report(status ? SND_JACK_HEADSET : 0,
+			      SND_JACK_HEADSET | SND_JACK_LINEOUT);
 		pr_info("accdet MICROPHONE(4-pole) %s\n",
 			status ? "PlugIn" : "PlugOut");
 		/* when press key for a long time then plug in
@@ -1388,8 +1374,7 @@ static void send_status_event(u32 cable_type, u32 status)
 		else
 			report = 0;
 
-		snd_soc_jack_report(&accdet->jack, report,
-				SND_JACK_LINEOUT);
+		accdet_report(report, SND_JACK_HEADSET | SND_JACK_LINEOUT);
 		pr_info("accdet LineOut %s\n",
 			status ? "PlugIn" : "PlugOut");
 		break;
@@ -2630,28 +2615,46 @@ int mt6358_accdet_init(struct snd_soc_component *component,
 	int ret;
 
 	/* Enable Headset and 4 Buttons Jack detection */
+	mutex_lock(&jack_lock);
 	ret = snd_soc_card_jack_new(card,
 				    "Headset Jack",
 				    SND_JACK_HEADSET |
 				    SND_JACK_LINEOUT |
 				    SND_JACK_MECHANICAL,
-				    &accdet->jack);
+				    &headset);
 	if (ret) {
-		pr_notice("Property 'mediatek,soc-accdet' missing/invalid\n");
+		headset.jack = NULL;
+		mutex_unlock(&jack_lock);
+		dev_err(card->dev, "Headset Jack registration failed: %d\n", ret);
 		return ret;
 	}
 
-	accdet->jack.jack->input_dev->id.bustype = BUS_HOST;
-	snd_jack_set_key(accdet->jack.jack, SND_JACK_BTN_0, KEY_PLAYPAUSE);
-	snd_jack_set_key(accdet->jack.jack, SND_JACK_BTN_1, KEY_VOLUMEDOWN);
-	snd_jack_set_key(accdet->jack.jack, SND_JACK_BTN_2, KEY_VOLUMEUP);
-	snd_jack_set_key(accdet->jack.jack, SND_JACK_BTN_3, KEY_VOICECOMMAND);
-
-	snd_soc_component_set_jack(component, &accdet->jack, NULL);
+	if (headset.jack->input_dev)
+		headset.jack->input_dev->id.bustype = BUS_HOST;
+	snd_jack_set_key(headset.jack, SND_JACK_BTN_0, KEY_PLAYPAUSE);
+	snd_jack_set_key(headset.jack, SND_JACK_BTN_1, KEY_VOLUMEDOWN);
+	snd_jack_set_key(headset.jack, SND_JACK_BTN_2, KEY_VOLUMEUP);
+	snd_jack_set_key(headset.jack, SND_JACK_BTN_3, KEY_VOICECOMMAND);
+	snd_soc_component_set_jack(component, &headset, NULL);
+	snd_soc_jack_report(&headset, jack_status,
+			    SND_JACK_HEADSET | SND_JACK_LINEOUT);
+	mutex_unlock(&jack_lock);
 
 	return ret;
 }
 EXPORT_SYMBOL_GPL(mt6358_accdet_init);
+
+void mt6358_accdet_exit(struct snd_soc_pcm_runtime *rtd)
+{
+	mutex_lock(&jack_lock);
+	if (headset.card == rtd->card) {
+		headset.jack = NULL;
+		headset.card = NULL;
+		headset.status = 0;
+	}
+	mutex_unlock(&jack_lock);
+}
+EXPORT_SYMBOL_GPL(mt6358_accdet_exit);
 
 //drv Solve the problem that the headset is not recognized-pengzhipeng-20231107-start
 void accdet_eint_func_extern(int state)

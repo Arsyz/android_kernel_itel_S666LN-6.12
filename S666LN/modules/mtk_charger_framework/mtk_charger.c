@@ -850,52 +850,42 @@ out:
 
 static DEVICE_ATTR_RO(Pump_Express);
 
+#define TC30_ID		(1 << 5)
+#define HVDCP20_ID	(1 << 6)
+
 static ssize_t Charging_mode_show(struct device *dev,
-				 struct device_attribute *attr, char *buf)
+				  struct device_attribute *attr, char *buf)
 {
-	int ret = 0, i = 0;
-	char *alg_name = "normal";
-	bool is_ta_detected = false;
 	struct mtk_charger *pinfo = dev->driver_data;
-	struct chg_alg_device *alg = NULL;
+	int i;
 
-	if (!pinfo) {
-		chr_err("%s: pinfo is null\n", __func__);
-		return sprintf(buf, "%d\n", is_ta_detected);
-	}
+	if (!pinfo)
+		return -ENODEV;
 
+	/* Read running state only. A readiness probe can start adapter detection. */
 	for (i = 0; i < MAX_ALG_NO; i++) {
-		alg = pinfo->alg[i];
-		if (alg == NULL)
+		struct chg_alg_device *alg = pinfo->alg[i];
+
+		if (!alg || chg_alg_is_algo_running(alg) <= 0)
 			continue;
-		ret = chg_alg_is_algo_ready(alg);
-		if (ret == ALG_RUNNING) {
-			is_ta_detected = true;
-			break;
+		switch (alg->alg_id) {
+		case PE_ID:
+			return sysfs_emit(buf, "PE\n");
+		case PE2_ID:
+			return sysfs_emit(buf, "PE2\n");
+		case PDC_ID:
+			return sysfs_emit(buf, "PDC\n");
+		case PE4_ID:
+			return sysfs_emit(buf, "PE4\n");
+		case PE5_ID:
+			return sysfs_emit(buf, "P5\n");
+		case TC30_ID:
+			return sysfs_emit(buf, "TC30\n");
+		case HVDCP20_ID:
+			return sysfs_emit(buf, "HVDCP20\n");
 		}
 	}
-	if (alg == NULL)
-		return sprintf(buf, "%s\n", alg_name);
-
-	switch (alg->alg_id) {
-	case PE_ID:
-		alg_name = "PE";
-		break;
-	case PE2_ID:
-		alg_name = "PE2";
-		break;
-	case PDC_ID:
-		alg_name = "PDC";
-		break;
-	case PE4_ID:
-		alg_name = "PE4";
-		break;
-	case PE5_ID:
-		alg_name = "P5";
-		break;
-	}
-	chr_err("%s: charging_mode: %s\n", __func__, alg_name);
-	return sprintf(buf, "%s\n", alg_name);
+	return sysfs_emit(buf, "normal\n");
 }
 
 static DEVICE_ATTR_RO(Charging_mode);
@@ -2300,9 +2290,6 @@ stop_charging:
 int notify_adapter_event(struct notifier_block *notifier,
 			unsigned long evt, void *val);
 
-#define TC30_ID		(1 << 5)
-#define HVDCP20_ID	(1 << 6)
-
 static bool charger_init_algorithms(struct mtk_charger *info)
 {
 	static const char * const names[] = { "pe5", "tc30", "pd", "hvdcp20", "pe2" };
@@ -3067,6 +3054,20 @@ static enum power_supply_property charger_psy_properties[] = {
 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
 };
 
+/* Only the divider reports the wired adapter request. Keep the master
+ * charger's VOLTAGE_MAX (the MediaTek high-voltage enable flag) intact.
+ */
+static enum power_supply_property divider_psy_properties[] = {
+	POWER_SUPPLY_PROP_ONLINE,
+	POWER_SUPPLY_PROP_PRESENT,
+	POWER_SUPPLY_PROP_VOLTAGE_MAX,
+	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+	POWER_SUPPLY_PROP_TEMP,
+	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
+	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
+	POWER_SUPPLY_PROP_CURRENT_MAX,
+};
+
 static int psy_charger_get_property(struct power_supply *psy,
 	enum power_supply_property psp, union power_supply_propval *val)
 {
@@ -3149,6 +3150,20 @@ static int psy_charger_get_property(struct power_supply *psy,
 			return -ENODATA;
 		val->intval = get_charger_charging_current(info, chg);
 		break;
+	case POWER_SUPPLY_PROP_CURRENT_MAX: {
+		int ma = 0;
+
+		if (psy != info->psy_dvchg1)
+			return -ENODATA;
+		/* PE5 is the first entry registered by charger_init_algorithms(). */
+		alg = READ_ONCE(info->alg[0]);
+		if (!alg || alg->alg_id != PE5_ID ||
+		    chg_alg_get_prop(alg, (enum chg_alg_props)TRAN_ALG_PROP_PE5_INPUT_MA,
+				     &ma) < 0 || ma <= 0 || ma > INT_MAX / 1000)
+			return -ENODATA;
+		val->intval = ma * 1000;
+		break;
+	}
 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
 		if (chg == NULL)
 			return -ENODATA;
@@ -3577,9 +3592,9 @@ static int mtk_charger_probe(struct platform_device *pdev)
 
 	info->psy_dvchg_desc1.name = "mtk-mst-div-chg";
 	info->psy_dvchg_desc1.type = POWER_SUPPLY_TYPE_UNKNOWN;
-	info->psy_dvchg_desc1.properties = charger_psy_properties;
+	info->psy_dvchg_desc1.properties = divider_psy_properties;
 	info->psy_dvchg_desc1.num_properties =
-		ARRAY_SIZE(charger_psy_properties);
+		ARRAY_SIZE(divider_psy_properties);
 	info->psy_dvchg_desc1.get_property = psy_charger_get_property;
 	info->psy_dvchg_desc1.set_property = psy_charger_set_property;
 	info->psy_dvchg_desc1.property_is_writeable =

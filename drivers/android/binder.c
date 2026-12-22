@@ -139,6 +139,7 @@ static int binder_set_stop_on_user_error(const char *val,
 module_param_call(stop_on_user_error, binder_set_stop_on_user_error,
 	param_get_int, &binder_stop_on_user_error, 0644);
 
+#ifdef DEBUG
 static __printf(2, 3) void binder_debug(int mask, const char *format, ...)
 {
 	struct va_format vaf;
@@ -152,10 +153,16 @@ static __printf(2, 3) void binder_debug(int mask, const char *format, ...)
 		va_end(args);
 	}
 }
+#else
+static inline void binder_debug(uint32_t mask, const char *fmt, ...)
+{
+}
+#endif
 
 #define binder_txn_error(x...) \
 	binder_debug(BINDER_DEBUG_FAILED_TRANSACTION, x)
 
+#ifdef DEBUG
 static __printf(1, 2) void binder_user_error(const char *format, ...)
 {
 	struct va_format vaf;
@@ -172,6 +179,13 @@ static __printf(1, 2) void binder_user_error(const char *format, ...)
 	if (binder_stop_on_user_error)
 		binder_stop_on_user_error = 2;
 }
+#else
+static inline void binder_user_error(const char *fmt, ...)
+{
+	if (binder_stop_on_user_error)
+		binder_stop_on_user_error = 2;
+}
+#endif
 
 #define binder_set_extended_error(ee, _id, _command, _param) \
 	do { \
@@ -3127,8 +3141,9 @@ static int binder_proc_transaction(struct binder_transaction *t,
 		t_outdated->buffer = NULL;
 		buffer->transaction = NULL;
 		trace_binder_transaction_update_buffer_release(buffer);
-		binder_release_entire_buffer(proc, NULL, buffer, false);
+		binder_release_entire_buffer(proc, NULL, buffer, true);
 		binder_alloc_free_buf(&proc->alloc, buffer);
+		binder_free_txn_fixups(t_outdated);
 		kfree(t_outdated);
 		binder_stats_deleted(BINDER_STAT_TRANSACTION);
 	}

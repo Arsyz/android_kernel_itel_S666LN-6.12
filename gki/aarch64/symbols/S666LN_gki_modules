@@ -699,6 +699,8 @@
   uart_get_baud_rate
   uart_get_divisor
   uart_update_timeout
+  ufshcd_ahit_disable
+  ufshcd_ahit_enable
   ufshcd_delay_us
   ufshcd_dme_configure_adapt
   ufshcd_dme_get_attr

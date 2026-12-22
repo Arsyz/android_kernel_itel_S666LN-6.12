@@ -685,6 +685,7 @@
   tasklet_unlock_wait
   timer_delete
   timer_delete_sync
+  timer_shutdown_sync
   trace_event_buffer_commit
   trace_event_buffer_reserve
   trace_event_printf

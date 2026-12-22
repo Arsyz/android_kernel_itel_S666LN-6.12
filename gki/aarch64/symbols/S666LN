@@ -884,6 +884,7 @@
   timecounter_read
   timer_delete
   timer_delete_sync
+  timer_shutdown_sync
   _totalram_pages
   __trace_bprintk
   topology_update_hw_pressure

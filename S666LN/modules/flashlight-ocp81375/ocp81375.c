@@ -21,7 +21,7 @@
 #include <linux/mutex.h>
 #include <linux/i2c.h>
 #include <linux/of.h>
-#include <linux/regulator/consumer.h>
+#include <linux/pinctrl/consumer.h>
 
 #include "flashlight-core.h"
 #include "flashlight-dt.h"
@@ -77,10 +77,22 @@ struct ocp81375_channel {
 static struct {
 	int use_count;
 	struct mutex lock;
-	struct regulator *regulator;
+	struct pinctrl *pins;
+	struct pinctrl_state *high, *low;
 	struct i2c_client *client;
 	struct ocp81375_channel ch[OCP81375_CHANNEL_NUM];
 } ocp81375_device;
+
+/* RS4 powers the shared 5-0063 device through GPIO157, not a regulator. */
+static int ocp81375_power(bool on)
+{
+	int ret = pinctrl_select_state(ocp81375_device.pins,
+			on ? ocp81375_device.high : ocp81375_device.low);
+
+	if (!ret && on)
+		usleep_range(5000, 5500);
+	return ret;
+}
 
 static int ocp81375_read_reg(struct i2c_client *client, u8 reg)
 {
@@ -301,7 +313,7 @@ static int ocp81375_get_hw_fault(void)
 static int ocp81375_init(void)
 {
 	struct ocp81375_channel *ch;
-	int i;
+	int i, ret;
 	FL_T0();
 
 	for (i = 0; i < OCP81375_CHANNEL_NUM; i++) {
@@ -313,19 +325,17 @@ static int ocp81375_init(void)
 
 	fl_dbg("%s:%d start\n", __func__, __LINE__);
 
-	if (ocp81375_device.regulator)
-		(void)regulator_enable(ocp81375_device.regulator);
-	usleep_range(OCP81375_WAIT_TIME_US, OCP81375_WAIT_TIME_US + 100);
-
-	ocp81375_write_reg(ocp81375_device.client, OCP81375_REG_ENABLE, 0x00);
-	ocp81375_write_reg(ocp81375_device.client, OCP81375_REG_BOOST_CONFIG,
-			   OCP81375_BOOST_CONFIG_VAL);
-	ocp81375_write_reg(ocp81375_device.client, OCP81375_REG_TIMING_CONFIG,
-			   OCP81375_TIMING_CONFIG_VAL);
-	ocp81375_write_reg(ocp81375_device.client,
-			   OCP81375_REG_FLASH_LEVEL_LED2, 0x00);
-	ocp81375_write_reg(ocp81375_device.client,
-			   OCP81375_REG_TORCH_LEVEL_LED2, 0x00);
+	ret = ocp81375_power(true);
+	if (ret)
+		return ret;
+	ret = ocp81375_write_reg(ocp81375_device.client, OCP81375_REG_ENABLE, 0);
+	if (!ret)
+		ret = ocp81375_write_reg(ocp81375_device.client, OCP81375_REG_TIMING_CONFIG,
+					 OCP81375_TIMING_CONFIG_VAL);
+	if (ret) {
+		ocp81375_power(false);
+		return ret;
+	}
 
 	FL_T1("init");
 	return 0;
@@ -341,6 +351,8 @@ static int ocp81375_uninit(void)
 
 	for (i = 0; i < OCP81375_CHANNEL_NUM; i++) {
 		ch = &ocp81375_device.ch[i];
+		hrtimer_cancel(&ch->timer);
+		cancel_work_sync(&ch->work);
 		ch->level = 0;
 		ch->mode = OCP81375_MODE_NONE;
 		ch->current_ma = 0;
@@ -348,8 +360,8 @@ static int ocp81375_uninit(void)
 
 	ocp81375_get_hw_fault();
 
-	if (ocp81375_device.regulator)
-		(void)regulator_disable(ocp81375_device.regulator);
+	ocp81375_write_reg(ocp81375_device.client, OCP81375_REG_ENABLE, 0);
+	ocp81375_power(false);
 
 	fl_dbg("%s:%d end\n", __func__, __LINE__);
 	FL_T1("uninit");
@@ -358,11 +370,14 @@ static int ocp81375_uninit(void)
 
 static int ocp81375_set_driver(int set)
 {
+	int ret = 0;
+
 	mutex_lock(&ocp81375_device.lock);
 	if (set) {
 		if (!ocp81375_device.use_count)
-			ocp81375_init();
-		ocp81375_device.use_count++;
+			ret = ocp81375_init();
+		if (!ret)
+			ocp81375_device.use_count++;
 		fl_dbg("Set driver: %d\n", ocp81375_device.use_count);
 	} else {
 		ocp81375_device.use_count--;
@@ -374,7 +389,7 @@ static int ocp81375_set_driver(int set)
 	}
 	mutex_unlock(&ocp81375_device.lock);
 
-	return 0;
+	return ret;
 }
 
 static ssize_t ocp81375_strobe_store(struct flashlight_arg arg)
@@ -394,7 +409,8 @@ static ssize_t ocp81375_strobe_store(struct flashlight_arg arg)
 	 * proper reference for the duration and sleep instead (dur is up to
 	 * 3000 ms).
 	 */
-	ocp81375_set_driver(1);
+	if (ocp81375_set_driver(1))
+		return -EIO;
 
 	ch->current_ma = ch->current_table[ocp81375_verify_level(ch, arg.level)];
 	ocp81375_set_current(arg.channel, ch->current_ma);
@@ -581,39 +597,33 @@ static int ocp81375_i2c_probe(struct i2c_client *client)
 	INIT_WORK(&ocp81375_device.ch[OCP81375_CHANNEL_CH2].work,
 		  ocp81375_work_disable_ch2);
 
-	if (ocp81375_device.regulator)
-		(void)regulator_enable(ocp81375_device.regulator);
-	usleep_range(OCP81375_WAIT_TIME_US, OCP81375_WAIT_TIME_US + 100);
-
-	id_val = ocp81375_read_reg(ocp81375_device.client,
-				   OCP81375_REG_DEVICE_ID);
-	ocp81375_write_reg(ocp81375_device.client, OCP81375_REG_ENABLE, 0x00);
-
-	if (ocp81375_device.regulator)
-		(void)regulator_disable(ocp81375_device.regulator);
-
-	pr_info("ocp81375 read DEVICE_ID = 0x%x\n", id_val & 0xFFFF);
-
-	if ((id_val & 0xFFFF) == OCP81375_DEVICE_ID) {
-		err = flashlight_dev_register(OCP81375_NAME, &ocp81375_ops);
-		if (!err) {
-			ocp81375_device.ch[OCP81375_CHANNEL_CH1].current_table =
-				back_channel_current;
-			ocp81375_device.ch[OCP81375_CHANNEL_CH1].level_num =
-				OCP81375_LEVEL_NUM;
-			ocp81375_device.ch[OCP81375_CHANNEL_CH2].current_table =
-				front_channel_current;
-			ocp81375_device.ch[OCP81375_CHANNEL_CH2].level_num =
-				OCP81375_LEVEL2_NUM;
-			ocp81375_device.use_count = 0;
-			return 0;
-		}
-		pr_err("ocp81375 flashlight_dev_register fail.\n");
-	} else {
-		pr_err("ocp81375 DEVICE_ID mismatch, skip.\n");
-		err = -ENODEV;	/* DEVIATION(prebuilt): original returns -EFAULT */
+	err = ocp81375_power(true);
+	if (err)
+		goto fail;
+	id_val = ocp81375_read_reg(client, OCP81375_REG_DEVICE_ID);
+	err = ocp81375_power(false);
+	if (err)
+		goto fail;
+	if (id_val < 0) {
+		err = dev_err_probe(&client->dev, id_val, "RS4 flash ID read failed\n");
+		goto fail;
 	}
+	dev_info(&client->dev, "RS4 flash ID after HWEN: 0x%02x\n", id_val);
+	if ((id_val & OCP81375_DEVICE_ID_MASK) != OCP81375_DEVICE_ID) {
+		err = -ENODEV;
+		goto fail;
+	}
+	ocp81375_device.ch[0].current_table = back_channel_current;
+	ocp81375_device.ch[0].level_num = OCP81375_LEVEL_NUM;
+	ocp81375_device.ch[1].current_table = front_channel_current;
+	ocp81375_device.ch[1].level_num = OCP81375_LEVEL2_NUM;
+	ocp81375_device.use_count = 0;
+	err = flashlight_dev_register(OCP81375_NAME, &ocp81375_ops);
+	if (!err)
+		return 0;
+	flashlight_dev_unregister(OCP81375_NAME);
 
+fail:
 	/*
 	 * DEVIATION(prebuilt): the original kfree()s pdata even when it points
 	 * at client->dev.platform_data; only free what was allocated here.
@@ -633,6 +643,7 @@ static void ocp81375_i2c_remove(struct i2c_client *client)
 {
 	struct ocp81375_chip_data *chip = i2c_get_clientdata(client);
 
+	flashlight_dev_unregister(OCP81375_NAME);
 	/*
 	 * DEVIATION(prebuilt): the original only flushes the work items and
 	 * leaks chip/pdata; cancel the timers and free them.
@@ -641,13 +652,18 @@ static void ocp81375_i2c_remove(struct i2c_client *client)
 	hrtimer_cancel(&ocp81375_device.ch[OCP81375_CHANNEL_CH2].timer);
 	flush_work(&ocp81375_device.ch[OCP81375_CHANNEL_CH1].work);
 	flush_work(&ocp81375_device.ch[OCP81375_CHANNEL_CH2].work);
-	flashlight_dev_unregister(OCP81375_NAME);
+	ocp81375_power(false);
 
 	if (chip->pdata_allocated)
 		kfree(chip->pdata);
 	i2c_set_clientdata(client, NULL);
 	ocp81375_device.client = NULL;
 	kfree(chip);
+}
+
+static void ocp81375_shutdown(struct i2c_client *client)
+{
+	ocp81375_power(false);
 }
 
 static const struct i2c_device_id ocp81375_i2c_id[] = {
@@ -669,17 +685,23 @@ static struct i2c_driver ocp81375_i2c_driver = {
 	},
 	.probe = ocp81375_i2c_probe,
 	.remove = ocp81375_i2c_remove,
+	.shutdown = ocp81375_shutdown,
 	.id_table = ocp81375_i2c_id,
 };
 
 static int ocp81375_probe(struct platform_device *pdev)
 {
-	ocp81375_device.regulator =
-		regulator_get(&pdev->dev, OCP81375_REGULATOR_NAME);
-	if (IS_ERR(ocp81375_device.regulator)) {
-		pr_err("ocp81375_device.regulator get fail!\n");
-		ocp81375_device.regulator = NULL;
-	}
+	struct pinctrl *pins = devm_pinctrl_get(&pdev->dev);
+
+	if (IS_ERR(pins))
+		return dev_err_probe(&pdev->dev, PTR_ERR(pins), "flash pinctrl\n");
+	ocp81375_device.pins = pins;
+	ocp81375_device.high = pinctrl_lookup_state(pins, "ocp81375hwen_high");
+	if (IS_ERR(ocp81375_device.high))
+		return PTR_ERR(ocp81375_device.high);
+	ocp81375_device.low = pinctrl_lookup_state(pins, "ocp81375hwen_low");
+	if (IS_ERR(ocp81375_device.low))
+		return PTR_ERR(ocp81375_device.low);
 
 	return i2c_add_driver(&ocp81375_i2c_driver);
 }

@@ -81,6 +81,7 @@ snd_soc_audiodsp_common.ko
 snd_soc_mt6366.ko
 mt6358_accdet.ko
 snd_soc_aw87xxx.ko
+snd_soc_fs1599.ko
 mtk_sp_spk_amp.ko
 snd_soc_mtk_common.ko
 snd_soc_mt6789_afe.ko

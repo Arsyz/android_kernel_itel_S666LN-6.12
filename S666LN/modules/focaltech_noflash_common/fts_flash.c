@@ -498,13 +498,16 @@ int fts_fw_resume(bool need_reset, int mode)
 	}
 
 	fts_fw_name(name, sizeof(name));
-	ret = request_firmware(&fw, name, ts_data->dev);
-	if (ret == 0) {
+	/* Both screen transitions use the same image cached at probe. */
+	if (ts_data->pdata->fw_three_in_one && (mode == 1 || mode == 2)) {
+		buf = fwupgrade->fw;
+		len = fwupgrade->fw_length;
+	} else if (!request_firmware(&fw, name, ts_data->dev)) {
 		FTS_INFO("firmware(%s) request successfully", name);
 		buf = fw->data;
 		len = fw->size;
 	} else {
-		FTS_ERROR("%s:firmware(%s) request fail,ret=%d\n", __func__, name, ret);
+		FTS_ERROR("%s:firmware(%s) request failed\n", __func__, name);
 		FTS_INFO("download fw from bootimage");
 		buf = fwupgrade->fw;
 		len = fwupgrade->fw_length;
@@ -520,7 +523,7 @@ int fts_fw_resume(bool need_reset, int mode)
 		offset = set_nf()->max_len * 2;
 		if (offset >= len) {
 			FTS_INFO("not support gesture-app");
-			ret = 0;
+			ret = ts_data->pdata->fw_three_in_one ? -EINVAL : 0;
 			goto out;
 		}
 	} else {
@@ -545,7 +548,7 @@ int fts_fw_resume(bool need_reset, int mode)
 			break;
 		}
 	}
-	if (!ret)
+	if (!ret && mode != 1)
 		fts_fw_esd_start(ts_data);
 	if (!irq_was_off)
 		fts_irq_enable();

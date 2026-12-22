@@ -420,8 +420,9 @@ irqreturn_t fts_irq_handler(int irq, void *data)
 	bool parse = true;
 	int ret;
 
-	if (ts_data->suspended)
-		pm_wakeup_dev_event(ts_data->input_dev->dev.parent, 2000, 0);
+	/* device_init_wakeup() attaches the source to mtk-tpd, not spi0.0. */
+	if (ts_data->suspended && ts_data->gesture_support)
+		pm_wakeup_dev_event(&ts_data->input_dev->dev, 2000, false);
 
 	ts_data->intr_jiffies = jiffies;
 	if (ts_data->prc_support && !ts_data->prc_scheduled && !ts_data->suspended) {
@@ -542,6 +543,7 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
 		FTS_ERROR("Unable to get display-coords");
 
 	pdata->have_key = of_property_read_bool(np, "focaltech,have-key");
+	pdata->fw_three_in_one = of_property_read_bool(np, "focaltech,fw-three-in-one");
 	if (pdata->have_key) {
 		ret = of_property_read_u32(np, "focaltech,key-number", &pdata->key_number);
 		if (ret < 0)
@@ -605,6 +607,7 @@ static int fts_input_init(struct fts_ts_data *ts_data)
 	__set_bit(EV_KEY, input->evbit);
 	__set_bit(BTN_TOUCH, input->keybit);
 	__set_bit(INPUT_PROP_DIRECT, input->propbit);
+	fts_gesture_input_caps(input);
 	fts_tran_set_input(input);
 
 	if (pdata->have_key) {
@@ -881,6 +884,7 @@ int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 	fts_gesture_exit(ts_data);
 
 	free_irq(ts_data->irq, ts_data);
+	device_init_wakeup(&ts_data->input_dev->dev, 0);
 	input_unregister_device(ts_data->input_dev);
 
 	if (ts_data->ts_workqueue)
@@ -900,7 +904,6 @@ int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 	kfree(pdata);
 	ts_data->pdata = NULL;
 
-	device_init_wakeup(&ts_data->input_dev->dev, 0);
 	return 0;
 }
 
@@ -976,8 +979,21 @@ int fts_ts_suspend(void)
 	ts_data->gesture_support = fts_tran_gesture_armed();
 	fts_esdcheck_suspend(ts_data);
 
+	/* Keep IRQ transfers out of the bootloader during the app switch. */
+	fts_irq_disable();
+	synchronize_irq(ts_data->irq);
+	if (ts_data->gesture_support && ts_data->pdata->fw_three_in_one) {
+		ts_data->restore_normal_fw = true;
+		ret = fts_enter_gesture_fw();
+		if (ret) {
+			FTS_ERROR("gesture firmware load failed: %d", ret);
+			ts_data->gesture_support = false;
+		}
+	}
+	if (ts_data->gesture_support && fts_gesture_suspend(ts_data))
+		ts_data->gesture_support = false;
+
 	if (!ts_data->gesture_support) {
-		fts_irq_disable();
 		FTS_INFO("make TP enter into sleep mode");
 		{
 			u8 cmd[2] = { FTS_REG_POWER_MODE, FTS_SLEEP_IN };
@@ -986,12 +1002,12 @@ int fts_ts_suspend(void)
 			if (ret < 0)
 				FTS_ERROR("set TP to sleep mode fail, ret=%d", ret);
 		}
-	} else {
-		fts_gesture_suspend(ts_data);
 	}
 
 	fts_release_all_finger();
 	ts_data->suspended = true;
+	if (ts_data->gesture_support)
+		fts_irq_enable();
 	return 0;
 }
 
@@ -1006,12 +1022,21 @@ int fts_ts_resume(void)
 		return 0;
 	}
 
+	fts_irq_disable();
+	synchronize_irq(ts_data->irq);
 	ts_data->suspended = false;
 	fts_release_all_finger();
 
 	if (!ts_data->dummy_byte_valid)
 		fts_reset_proc(200);
 
+	if (ts_data->restore_normal_fw) {
+		ret = fts_enter_normal_fw();
+		if (ret)
+			FTS_ERROR("normal firmware restore failed: %d", ret);
+		else
+			ts_data->restore_normal_fw = false;
+	}
 	fts_wait_tp_to_valid();
 	fts_ex_mode_recovery(ts_data);
 	fts_esdcheck_resume(ts_data);
@@ -1025,10 +1050,9 @@ int fts_ts_resume(void)
 	if (ret < 0)
 		FTS_ERROR("Write game_mode cmd failed\n");
 
-	if (!ts_data->gesture_support)
-		fts_irq_enable();
-	else
+	if (ts_data->gesture_support)
 		fts_gesture_resume(ts_data);
+	fts_irq_enable();
 	return 0;
 }
 

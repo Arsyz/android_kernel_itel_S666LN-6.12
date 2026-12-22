@@ -23,7 +23,6 @@
 #define OCP81375_DTNAME_I2C "mediatek,strobe_main"
 #define OCP81375_DTNAME     "mediatek,flashlights_ocp81375"
 #define OCP81375_NAME       "flashlights-ocp81375"
-#define OCP81375_REGULATOR_NAME "ocp81375_regulator"
 
 /* ---------------------------------------------------------------- *
  * Register map (reverse engineered - not in the public datasheet)
@@ -41,8 +40,9 @@
 #define OCP81375_REG_FLAG2             0x0B
 #define OCP81375_REG_DEVICE_ID         0x0C
 
-/* OCP81375_REG_DEVICE_ID expected value */
-#define OCP81375_DEVICE_ID             0x3A
+/* RS4 5.10 checks bits 5:3. Restrict matches to the 0x38..0x3f family. */
+#define OCP81375_DEVICE_ID_MASK        0xf8
+#define OCP81375_DEVICE_ID             0x38
 
 /* OCP81375_REG_ENABLE bit fields */
 #define OCP81375_ENABLE_LED2           BIT(0)
@@ -59,16 +59,10 @@
 #define OCP81375_LED2_FLASH_ON \
 	(OCP81375_ENABLE_LED2 | OCP81375_MODE_FLASH)        /* 0x0D */
 
-/* init-time boost/timing config (identical to the public aw3644
- * driver's values - OCP81375 appears register-compatible for these)
- */
-#define OCP81375_BOOST_CONFIG_VAL      0x09
-#define OCP81375_TIMING_CONFIG_VAL     0x1F
+/* RS4 stock timing register after HWEN. */
+#define OCP81375_TIMING_CONFIG_VAL     0x0F
 
-/* power-rail settle delay used after regulator_enable() and after
- * every current/level write - matches the 3 ms constant-udelay in
- * the original module.
- */
+/* Current/level write settling time. */
 #define OCP81375_WAIT_TIME_US          3000
 
 /* current (mA) <-> register-code conversion.

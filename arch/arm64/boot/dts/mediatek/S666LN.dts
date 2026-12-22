@@ -6767,6 +6767,8 @@
 	usb-control {
 		compatible = "transsion, usb_control";
 		switch_control_type = <1>;
+		/* The RS4 SC8950 has a dedicated TC30 handshake. */
+		tc30_by_switch_ic_oneshot;
 		rfc_control_type = <1>;
 		ta_control_type = <0>;
 	};

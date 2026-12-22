@@ -4162,10 +4162,12 @@ ddk_module(
     local_defines = [
         "CONFIG_MTK_HANG_DETECT=1",
         "CONFIG_SND_SOC_MTK_BTCVSD=1",
+        "CONFIG_SND_SOC_MT6366_ACCDET=1",
     ],
     copts = _S666LN_COPTS,
     deps = [
         ":S666LN_headers",
+        ":mt6358_accdet",
         ":mtk_sp_spk_amp",
         ":snd_soc_aw87xxx",
         ":snd_soc_fs1599",

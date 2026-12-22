@@ -111,6 +111,7 @@
   __cpu_possible_mask
   __cpu_present_mask
   cpu_topology
+  crc16
   crc32_le
   crypto_alloc_shash
   crypto_destroy_tfm
@@ -169,6 +170,7 @@
   devm_gpiod_get_optional
   devm_gpiod_put
   devm_gpio_request_one
+  __devm_regmap_init_i2c
   devm_iio_channel_get
   devm_iio_device_alloc
   devm_input_allocate_device

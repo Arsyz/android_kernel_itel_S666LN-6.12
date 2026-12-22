@@ -101,6 +101,7 @@ static bool rfc_ta_can_communicate(struct rfc_info *ri)
 
 static int rfc_ta_read_device(struct i2c_client *client, u8 reg, u32 len, void *dst)
 {
+	struct charger_device *dv;
 	struct rfc_info *ri = i2c_get_clientdata(client);
 	u8 buf[256] = {};
 	int ret = 0, i;
@@ -110,7 +111,10 @@ static int rfc_ta_read_device(struct i2c_client *client, u8 reg, u32 len, void *
 
 	pm_stay_awake(ri->dev);
 	mutex_lock(&ri->suspend_lock);
-	charger_dev_i2c_trans(get_charger_by_name("primary_dvchg"), true);
+	dv = get_charger_by_name("primary_dvchg");
+	ret = charger_dev_i2c_trans(dv, true);
+	if (ret < 0)
+		goto out;
 
 	for (i = 0; i < RFC_TA_RETRY; i++) {
 		if (!rfc_ta_can_communicate(ri)) {
@@ -142,8 +146,11 @@ static int rfc_ta_read_device(struct i2c_client *client, u8 reg, u32 len, void *
 		udelay(RFC_TA_RETRY_DELAY_US);
 	}
 
-	charger_dev_i2c_trans(get_charger_by_name("primary_dvchg"), false);
+	charger_dev_i2c_trans(dv, false);
 	usleep_range(RFC_TA_IO_GAP_US, RFC_TA_IO_GAP_US);
+out:
+	if (dv)
+		put_device(&dv->dev);
 	mutex_unlock(&ri->suspend_lock);
 	pm_relax(ri->dev);
 	return min(ret, 0);
@@ -151,6 +158,7 @@ static int rfc_ta_read_device(struct i2c_client *client, u8 reg, u32 len, void *
 
 static int rfc_ta_write_device(struct i2c_client *client, u8 reg, u32 len, const void *src)
 {
+	struct charger_device *dv;
 	struct rfc_info *ri = i2c_get_clientdata(client);
 	u8 buf[256] = {};
 	int ret = 0, i;
@@ -160,7 +168,10 @@ static int rfc_ta_write_device(struct i2c_client *client, u8 reg, u32 len, const
 
 	pm_stay_awake(ri->dev);
 	mutex_lock(&ri->suspend_lock);
-	charger_dev_i2c_trans(get_charger_by_name("primary_dvchg"), true);
+	dv = get_charger_by_name("primary_dvchg");
+	ret = charger_dev_i2c_trans(dv, true);
+	if (ret < 0)
+		goto out;
 
 	for (i = 0; i < RFC_TA_RETRY; i++) {
 		if (!rfc_ta_can_communicate(ri)) {
@@ -179,8 +190,11 @@ static int rfc_ta_write_device(struct i2c_client *client, u8 reg, u32 len, const
 		dev_err(ri->dev, "%s ret=%d\n", __func__, ret);
 	}
 
-	charger_dev_i2c_trans(get_charger_by_name("primary_dvchg"), false);
+	charger_dev_i2c_trans(dv, false);
 	usleep_range(RFC_TA_IO_GAP_US, RFC_TA_IO_GAP_US);
+out:
+	if (dv)
+		put_device(&dv->dev);
 	mutex_unlock(&ri->suspend_lock);
 	pm_relax(ri->dev);
 	return min(ret, 0);

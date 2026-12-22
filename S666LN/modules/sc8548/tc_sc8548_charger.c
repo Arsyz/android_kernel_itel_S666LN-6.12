@@ -2297,6 +2297,9 @@ static int sc8548_i2c_trans(struct charger_device *chg_dev, bool high)
 				break;
 			}
 
+		/* rfc_ta only ends transfers that started successfully. */
+		if (ret < 0)
+			return ret;
 		mutex_lock(&sc->i2c_rw_lock);
 	} else {
 		mutex_unlock(&sc->i2c_rw_lock);

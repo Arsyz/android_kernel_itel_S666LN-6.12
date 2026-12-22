@@ -425,6 +425,21 @@ static int rfc_handshake_by_cp_ic(struct usb_info *info)
 	struct charger_device *dv = info->dvchg_dev;
 	u32 vmin = 0;
 	int dp, dm;
+	bool detected = false;
+	int ret;
+
+	/* SC8548 samples D+/D- internally; its get_dp_dm is a stub. */
+	if (!ta)
+		return -ENODEV;
+	if (dv && dv->ops && dv->ops->cp_rfc_detect) {
+		ret = charger_dev_cp_rfc_detect(dv, &detected);
+		if (!ret && detected)
+			ret = prop_ta_device_get_min_voltage(ta, &vmin);
+		put_device(ta->dev);
+		if (!ret && detected && vmin)
+			return 0;
+		return ret ?: -ENODEV;
+	}
 
 	charger_dev_set_dp_dm(dv, 3, 3, true);
 	mdelay(20);
@@ -445,13 +460,16 @@ static int rfc_handshake_by_cp_ic(struct usb_info *info)
 		}
 		if (rfc_has_usb_switch_pin(info))
 			pinctrl_select_state_lock(info, PIN_RFC_USB_SWITCH_ON);
-		if (prop_ta_device_get_min_voltage(ta, &vmin) == 0)
+		if (prop_ta_device_get_min_voltage(ta, &vmin) == 0) {
+			put_device(ta->dev);
 			return 0;
+		}
 		UC_LOG(err, "%s: rfc handshake step3 failed\n", __func__);
 	} else {
 		UC_LOG(err, "%s: rfc handshake step1 failed(%d, %d)\n", __func__, dp != 0, dm != 0);
 	}
 fail:
+	put_device(ta->dev);
 	if (rfc_has_usb_switch_pin(info))
 		pinctrl_select_state_lock(info, PIN_RFC_USB_SWITCH_OFF);
 	return -EINVAL;
@@ -511,6 +529,9 @@ static int tran_usb_ctrl_rfc_setting_handler(struct usb_info *info, int val)
 		pr_info("[USB_CONTROL] " "%s: val = %d\n", fn, val);
 		if (val == 1)
 			ret = rfc_handshake_by_cp_ic(info);
+		else if (!val && info->dvchg_dev && info->dvchg_dev->ops &&
+			 info->dvchg_dev->ops->cp_rfc_detect)
+			ret = charger_dev_soft_reset(info->dvchg_dev);
 		else if (val == 0)
 			ret = charger_dev_set_dp_dm(info->dvchg_dev, 0, 0, true);
 		else
@@ -690,6 +711,9 @@ static int tran_usb_ctrl(struct usb_info *info, int type, int val)
 	}
 
 	if (cur != type || info->cur_val == val) {
+		/* The switch interprets zero as a successful RFC handshake. */
+		if (type == USB_CTRL_RFC && val && cur != type)
+			ret = -EBUSY;
 		pr_info("[USB_CONTROL] " "%s: ignore usb ctrl[%s]:%d\n", __func__, usb_ctrl_name[type], val);
 		goto out;
 	}
@@ -697,6 +721,11 @@ static int tran_usb_ctrl(struct usb_info *info, int type, int val)
 	info->cur_val = val;
 call:
 	ret = usb_ctrl_handler[type](info, val);
+	if (ret && type == USB_CTRL_RFC && val) {
+		usb_ctrl_handler[type](info, 0);
+		info->cur_ctrl = USB_CTRL_NONE;
+		info->cur_val = 0;
+	}
 out:
 	mutex_unlock(&info->usb_lock);
 	return ret;
@@ -774,10 +803,20 @@ static ssize_t pinctrl_debug_store(struct device *dev, struct device_attribute *
 }
 static DEVICE_ATTR(pinctrl_debug, 0664, pinctrl_debug_show, pinctrl_debug_store);
 
+static int usb_control_pinctrl_init(struct usb_info *info);
+
 static int usb_control_parse_dt(struct usb_info *info)
 {
 	struct device_node *np = info->dev->of_node;
-	int ret;
+
+	if (of_property_read_u32(np, "switch_control_type", &info->switch_control_type) ||
+	    of_property_read_u32(np, "rfc_control_type", &info->rfc_control_type) ||
+	    of_property_read_u32(np, "ta_control_type", &info->ta_control_type))
+		return -EINVAL;
+	info->tc30_by_switch_ic_oneshot = of_property_read_bool(np, "tc30_by_switch_ic_oneshot");
+	if (info->switch_control_type == UC_BY_SWITCH_IC &&
+	    info->rfc_control_type == UC_RFC_BY_CP_IC && !info->ta_control_type)
+		return 0;
 
 	info->dp_gpio = of_get_named_gpio(np, "dp_gpio", 0);
 	if (info->dp_gpio < 0) {
@@ -790,23 +829,7 @@ static int usb_control_parse_dt(struct usb_info *info)
 		UC_LOG(err, "%s: dm_gpio = %d get fail\n", __func__, -1);
 	}
 
-	ret = of_property_read_u32(np, "switch_control_type", &info->switch_control_type);
-	if (ret < 0) {
-		UC_LOG(err, "%s: get switch_control_type fail(%d)\n", __func__, info->switch_control_type);
-		return -EINVAL;
-	}
-	ret = of_property_read_u32(np, "rfc_control_type", &info->rfc_control_type);
-	if (ret < 0) {
-		UC_LOG(err, "%s: get rfc_control_type fail(%d)\n", __func__, info->rfc_control_type);
-		return -EINVAL;
-	}
-	ret = of_property_read_u32(np, "ta_control_type", &info->ta_control_type);
-	if (ret < 0) {
-		UC_LOG(err, "%s: get ta_control_type fail(%d)\n", __func__, info->ta_control_type);
-		return -EINVAL;
-	}
-	info->tc30_by_switch_ic_oneshot = of_property_read_bool(np, "tc30_by_switch_ic_oneshot");
-	return 0;
+	return usb_control_pinctrl_init(info);
 }
 
 static int usb_control_pinctrl_init(struct usb_info *info)
@@ -844,7 +867,7 @@ static int usb_control_probe(struct platform_device *pdev)
 	info->chg_dev = get_charger_by_name("primary_chg");
 	if (!info->chg_dev) {
 		UC_LOG(err, "%s: Error : can't find primary charger\n", __func__);
-		return -ENODEV;
+		return -EPROBE_DEFER;
 	}
 	info->dvchg_dev = get_charger_by_name("primary_dvchg");
 	if (!info->dvchg_dev)
@@ -855,10 +878,9 @@ static int usb_control_probe(struct platform_device *pdev)
 		UC_LOG(err, "%s: usb control parse dts failed, ret = %d", __func__, ret);
 		return ret;
 	}
-	ret = usb_control_pinctrl_init(info);
-	if (ret) {
-		UC_LOG(err, "%s: usb control parse pinctrl failed, ret = %d", __func__, ret);
-		return ret;
+	if (!info->dvchg_dev && info->rfc_control_type == UC_RFC_BY_CP_IC) {
+		put_device(&info->chg_dev->dev);
+		return -EPROBE_DEFER;
 	}
 
 	info->props.alias_name = "usb_control";

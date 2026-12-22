@@ -933,9 +933,10 @@ static int hl7138_i2c_trans(struct charger_device *chg_dev, bool en)
 		else
 			ret = __hl7138_i2c_write8(chip, HL7138_REG_DPDM_19,
 						  0xfe);
-		mutex_unlock(&chip->io_lock);
-		mutex_lock(&chip->io_lock);
-		if (ret >= 0)
+		/* Only a successful begin is paired with an end by rfc_ta. */
+		if (ret < 0)
+			mutex_unlock(&chip->io_lock);
+		else
 			ret = 0;
 	}
 	udelay(100);

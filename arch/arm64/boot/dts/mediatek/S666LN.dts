@@ -6763,6 +6763,14 @@
 		phandle = <0x1df>;
 	};
 
+	/* D+/D- are controlled by the switching charger and charge pump. */
+	usb-control {
+		compatible = "transsion, usb_control";
+		switch_control_type = <1>;
+		rfc_control_type = <1>;
+		ta_control_type = <0>;
+	};
+
 	tc30 {
 		compatible = "mediatek,charger,tc30";
 		gauge = <0xfb>;

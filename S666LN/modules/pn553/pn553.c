@@ -90,6 +90,7 @@ struct pn553_dev {
 
 	struct gpio_desc *ven;
 	struct gpio_desc *firm;
+	int shared_dwl_gpio;
 	struct gpio_desc *irq_gpio;
 	struct gpio_desc *ese_pwr;	/* NULL: not wired */
 	struct gpio_desc *iso_rst;	/* NULL: not wired */
@@ -482,55 +483,87 @@ static long set_jcop_download_state(struct pn553_dev *pn, unsigned long arg)
 /* ioctl                                                                                         */
 /* --------------------------------------------------------------------------------------------- */
 
+/* Serialize download requests with p61_state_mutex before pulsing VEN. */
+static int pn553_claim_dwl(struct pn553_dev *pn)
+{
+	int gpio = pn->shared_dwl_gpio;
+	int ret;
+
+	if (pn->firm)
+		return 0;
+	if (gpio < 0)
+		return -EOPNOTSUPP;
+	ret = gpio_request(gpio, "nfc_firm_gpio");
+	if (ret)
+		return ret;
+	ret = gpio_direction_output(gpio, 0);
+	if (ret) {
+		gpio_free(gpio);
+		return ret;
+	}
+	pn->firm = gpio_to_desc(gpio);
+	return 0;
+}
+
+static void pn553_release_dwl(struct pn553_dev *pn)
+{
+	if (pn->p61_state & P61_STATE_DWNLD)
+		p61_update_access_state(pn, P61_STATE_DWNLD, false);
+	if (!pn->firm)
+		return;
+	pn_gpio_set(pn->firm, 0);
+	if (pn->shared_dwl_gpio >= 0) {
+		gpio_free(pn->shared_dwl_gpio);
+		pn->firm = NULL;
+	}
+}
+
 static int pn553_set_pwr(struct pn553_dev *pn, unsigned long arg)
 {
 	unsigned int cur = pn->p61_state;
 	bool ext_pmu = pn->pwr_scheme == PN80T_EXT_PMU_SCHEME;
+	int ret;
 
 	switch (arg) {
 	case 0:		/* power off */
-		if (pn->firm) {
-			if ((cur & (P61_STATE_WIRED | P61_STATE_SPI | P61_STATE_SPI_PRIO)) == 0)
-				p61_update_access_state(pn, P61_STATE_IDLE, true);
-			pn_gpio_set(pn->firm, 0);
-		}
+		if (!(cur & (P61_STATE_WIRED | P61_STATE_SPI | P61_STATE_SPI_PRIO)))
+			p61_update_access_state(pn, P61_STATE_IDLE, true);
 		pn->nfc_ven_enabled = false;
 		/* do not change VEN when the SPI driver or a secure timer session keeps it high */
 		if ((!spi_holds_ven(pn) && !pn->secure_timer_cnt) || ext_pmu)
 			pn_gpio_set(pn->ven, 0);
+		pn553_release_dwl(pn);
 		return 0;
 	case 1:		/* power on */
-		if (pn->firm) {
-			if ((cur & (P61_STATE_WIRED | P61_STATE_SPI | P61_STATE_SPI_PRIO)) == 0)
-				p61_update_access_state(pn, P61_STATE_IDLE, true);
-			if (cur & P61_STATE_DWNLD)
-				p61_update_access_state(pn, P61_STATE_DWNLD, false);
-			pn_gpio_set(pn->firm, 0);
-		}
+		if (!(cur & (P61_STATE_WIRED | P61_STATE_SPI | P61_STATE_SPI_PRIO)))
+			p61_update_access_state(pn, P61_STATE_IDLE, true);
+		pn_gpio_set(pn->firm, 0);
 		pn->nfc_ven_enabled = true;
 		if (!spi_holds_ven(pn) || ext_pmu)
 			pn_gpio_set(pn->ven, 1);
+		pn553_release_dwl(pn);
 		return 0;
 	case 2:		/* download mode */
 	case 5: {	/* SLM forced download: same sequence, slower steps */
 		unsigned int step = arg == 2 ? 10 : SLM_DL_STEP_MS;
 
-		if (!pn->firm)
-			return -EOPNOTSUPP;
 		if ((cur & (P61_STATE_SPI | P61_STATE_SPI_PRIO)) && !ext_pmu)
 			return -EBUSY;	/* the eSE is in use over SPI: no NFCC reset allowed */
+		if ((spi_holds_ven(pn) || pn->secure_timer_cnt) && !ext_pmu)
+			return -EBUSY;
+		ret = pn553_claim_dwl(pn);
+		if (ret)
+			return ret;
 		pn->nfc_ven_enabled = true;
-		if ((!spi_holds_ven(pn) && !pn->secure_timer_cnt) || ext_pmu) {
-			pn_gpio_set(pn->ven, 1);
-			msleep(step);
-			p61_update_access_state(pn, P61_STATE_DWNLD, true);
-			pn_gpio_set(pn->firm, 1);
-			msleep(step);
-			pn_gpio_set(pn->ven, 0);
-			msleep(step);
-			pn_gpio_set(pn->ven, 1);
-			msleep(step);
-		}
+		pn_gpio_set(pn->ven, 1);
+		msleep(step);
+		p61_update_access_state(pn, P61_STATE_DWNLD, true);
+		pn_gpio_set(pn->firm, 1);
+		msleep(step);
+		pn_gpio_set(pn->ven, 0);
+		msleep(step);
+		pn_gpio_set(pn->ven, 1);
+		msleep(step);
 		if (arg == 5)
 			WRITE_ONCE(pn->fw_onloading, true);
 		return 0;
@@ -548,8 +581,9 @@ static int pn553_set_pwr(struct pn553_dev *pn, unsigned long arg)
 		}
 		return 0;
 	case 4:		/* DWL_REQ high (download mode from the NFC service) */
-		if (!pn->firm)
-			return -EOPNOTSUPP;
+		ret = pn553_claim_dwl(pn);
+		if (ret)
+			return ret;
 		p61_update_access_state(pn, P61_STATE_DWNLD, true);
 		pn_gpio_set(pn->firm, 1);
 		usleep_range(10000, 11000);
@@ -801,9 +835,13 @@ static long pn553_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		secure_timer_operation(pn, arg);
 		break;
 	case PN_SET_FIRM_GPIO:
-		if (!pn->firm && arg)
-			return -EOPNOTSUPP;
-		pn_gpio_set(pn->firm, !!arg);
+		if (arg) {
+			ret = pn553_claim_dwl(pn);
+			if (!ret)
+				pn_gpio_set(pn->firm, 1);
+		} else {
+			pn553_release_dwl(pn);
+		}
 		break;
 	default:
 		ret = -EINVAL;
@@ -826,6 +864,12 @@ static int pn553_release(struct inode *inode, struct file *filp)
 {
 	struct pn553_dev *pn = filp->private_data;
 
+	mutex_lock(&pn->p61_state_mutex);
+	if (pn->shared_dwl_gpio >= 0) {
+		pn553_release_dwl(pn);
+		WRITE_ONCE(pn->fw_onloading, false);
+	}
+	mutex_unlock(&pn->p61_state_mutex);
 	atomic_set(&pn->in_use, 0);
 	return 0;
 }
@@ -864,16 +908,15 @@ static int pn553_gpio(struct device *dev, const char *prop, unsigned long flags,
 
 /*
  * The RS4 overlay also lists the second FS1599 enable line as DWL_REQ.
- * Leave it to the amplifier regardless of probe order. Normal NFC uses VEN
- * and IRQ; never drive the speaker line during a download or shutdown.
+ * Normal NFC uses VEN and IRQ. Request the shared GPIO only for downloads.
  */
-static int pn553_request_dwl(struct device *dev, struct gpio_desc **firm)
+static int pn553_request_dwl(struct device *dev, struct pn553_dev *pn)
 {
 	const char *prop = "nxp,pn544-fw-dwnld";
 	struct device_node *audio;
 	int dwl, speaker;
 
-	*firm = NULL;
+	pn->shared_dwl_gpio = -1;
 	dwl = of_get_named_gpio(dev->of_node, prop, 0);
 	if (dwl < 0)
 		return dev_err_probe(dev, dwl, "missing %s\n", prop);
@@ -885,11 +928,12 @@ static int pn553_request_dwl(struct device *dev, struct gpio_desc **firm)
 		if (speaker == -EPROBE_DEFER)
 			return -EPROBE_DEFER;
 		if (speaker == dwl) {
-			dev_info(dev, "DWL_REQ GPIO %d reserved for second speaker\n", dwl);
+			pn->shared_dwl_gpio = dwl;
+			dev_info(dev, "DWL_REQ GPIO %d shared with second speaker\n", dwl);
 			return 0;
 		}
 	}
-	return pn553_gpio(dev, prop, GPIOF_OUT_INIT_LOW, "nfc_firm_gpio", true, firm);
+	return pn553_gpio(dev, prop, GPIOF_OUT_INIT_LOW, "nfc_firm_gpio", true, &pn->firm);
 }
 
 static void pn553_release_service_pid(void *data)
@@ -915,7 +959,7 @@ static int pn553_probe(struct i2c_client *client)
 
 	ret = pn553_gpio(dev, "nxp,pn544-irq", GPIOF_IN, "nfc_irq_gpio", true, &pn->irq_gpio) ?:
 	      pn553_gpio(dev, "nxp,pn544-ven", GPIOF_OUT_INIT_LOW, "nfc_reset_gpio", true, &pn->ven) ?:
-	      pn553_request_dwl(dev, &pn->firm) ?:
+	      pn553_request_dwl(dev, pn) ?:
 	      pn553_gpio(dev, "nxp,pn544-ese-pwr", GPIOF_OUT_INIT_LOW, "nfc_ese_pwr", false, &pn->ese_pwr) ?:
 	      pn553_gpio(dev, "nxp,pn544-iso-pwr-rst", GPIOF_OUT_INIT_HIGH, "nfc_iso_rst", false, &pn->iso_rst);
 	if (ret)
@@ -994,7 +1038,9 @@ static void pn553_remove(struct i2c_client *client)
 	device_init_wakeup(&client->dev, false);
 	destroy_workqueue(pn->secure_timer_wq);
 	pn_gpio_set(pn->ven, 0);
-	pn_gpio_set(pn->firm, 0);
+	mutex_lock(&pn->p61_state_mutex);
+	pn553_release_dwl(pn);
+	mutex_unlock(&pn->p61_state_mutex);
 }
 
 static int pn553_suspend(struct device *dev)

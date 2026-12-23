@@ -29,6 +29,7 @@ struct fs1599 {
 	const u8 *common, *scenes;
 	u16 supported;
 	int reset;
+	bool shared_dwl;
 	bool running;
 };
 
@@ -148,6 +149,35 @@ static int fs_apply(struct fs1599 *amp, const u8 *tbl, u16 select)
 	return 0;
 }
 
+/*
+ * The secondary PA enable doubles as NFC DWL_REQ on the RS4 overlay.
+ * Hold the GPIO exclusively from identification through power down.
+ */
+static int fs_claim_reset(struct fs1599 *amp)
+{
+	int ret;
+
+	if (!amp->shared_dwl)
+		return 0;
+	ret = gpio_request(amp->reset, dev_name(amp->dev));
+	if (ret)
+		return ret;
+	ret = gpio_direction_output(amp->reset, 0);
+	if (ret) {
+		gpio_free(amp->reset);
+		return ret;
+	}
+	usleep_range(2000, 2500);
+	return 0;
+}
+
+static void fs_release_reset(struct fs1599 *amp)
+{
+	gpio_set_value_cansleep(amp->reset, 0);
+	if (amp->shared_dwl)
+		gpio_free(amp->reset);
+}
+
 static void fs_off(struct fs1599 *amp)
 {
 	if (!amp->running)
@@ -156,7 +186,7 @@ static void fs_off(struct fs1599 *amp)
 	msleep(8);
 	regmap_write(amp->map, FSM_SYS, 0);
 	regmap_write(amp->map, FSM_PWR, 1);
-	gpio_set_value_cansleep(amp->reset, 0);
+	fs_release_reset(amp);
 	amp->running = false;
 }
 
@@ -185,6 +215,9 @@ static int fs_start(struct fs1599 *amp)
 	unsigned int status, i;
 	int ret;
 
+	ret = fs_claim_reset(amp);
+	if (ret)
+		return ret;
 	ret = fs_identify(amp);
 	if (ret)
 		goto reset;
@@ -219,7 +252,7 @@ static int fs_start(struct fs1599 *amp)
 		return 0;
 	}
 reset:
-	gpio_set_value_cansleep(amp->reset, 0);
+	fs_release_reset(amp);
 	dev_err(amp->dev, "speaker scene %u failed: %d\n", scene, ret);
 	return ret;
 }
@@ -360,12 +393,28 @@ static int fs_probe(struct i2c_client *client)
 	of_node_put(np);
 	if (amp->reset < 0)
 		return amp->reset;
-	ret = devm_gpio_request_one(dev, amp->reset, GPIOF_OUT_INIT_LOW, dev_name(dev));
-	if (ret)
-		return dev_err_probe(dev, ret, "PA enable GPIO\n");
-	msleep(2);
+	if (index) {
+		np = of_find_compatible_node(NULL, NULL, "nxp,pn544");
+		if (np) {
+			ret = of_get_named_gpio(np, "nxp,pn544-fw-dwnld", 0);
+			of_node_put(np);
+			if (ret == -EPROBE_DEFER)
+				return ret;
+			amp->shared_dwl = ret == amp->reset;
+		}
+	}
+	if (amp->shared_dwl) {
+		ret = fs_claim_reset(amp);
+		if (ret)
+			return dev_err_probe(dev, ret, "shared PA enable GPIO\n");
+	} else {
+		ret = devm_gpio_request_one(dev, amp->reset, GPIOF_OUT_INIT_LOW, dev_name(dev));
+		if (ret)
+			return dev_err_probe(dev, ret, "PA enable GPIO\n");
+		usleep_range(2000, 2500);
+	}
 	ret = fs_identify(amp);
-	gpio_set_value_cansleep(amp->reset, 0);
+	fs_release_reset(amp);
 	if (ret)
 		return dev_err_probe(dev, ret, "FS1599 identification failed\n");
 	i2c_set_clientdata(client, amp);

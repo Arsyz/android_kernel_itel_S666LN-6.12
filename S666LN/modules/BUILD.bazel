@@ -7231,7 +7231,10 @@ ddk_module(
         "include",
     ],
     copts = _S666LN_COPTS,
-    deps = [":S666LN_headers"],
+    deps = [
+        ":S666LN_headers",
+        ":snd_soc_fs1599",
+    ],
 )
 
 ddk_module(

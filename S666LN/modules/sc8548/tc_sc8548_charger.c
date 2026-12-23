@@ -120,6 +120,8 @@ struct sc8548 {
 	u8 fault_status;
 	u8 fault_flags;
 	bool fault_flags_read;
+	int start_batovp, start_batocp, start_busovp, start_busocp, start_sense;
+	int before_disable, fault_wdt, fault_pmid;
 	bool pump_active;
 
 	int  vbus_error;
@@ -265,6 +267,12 @@ static int sc8548_read_byte(struct sc8548 *sc, u8 reg, u8 *data)
 					sc->pump_off_streak++;
 			}
 			break;
+		case SC8548_REG_09:
+			sc->fault_wdt = max(sc->fault_wdt, 0) | *data;
+			break;
+		case SC8548_REG_0D:
+			sc->fault_pmid = max(sc->fault_pmid, 0) | *data;
+			break;
 		case SC8548_REG_0E:
 			sc->fault_status |= *data;
 			break;
@@ -324,6 +332,11 @@ static int sc8548_update_bits(struct sc8548*sc, u8 reg,
 		sc_err("Failed: reg=%02X, ret=%d\n", reg, ret);
 		goto out;
 	}
+
+	/* Preserve the first CHG_EN read before software clears it. */
+	if (sc->pump_active && reg == SC8548_REG_07 && mask == SC8548_CHG_EN_MASK &&
+	    !(data & mask) && sc->before_disable < 0)
+		sc->before_disable = tmp;
 
 	tmp &= ~mask;
 	tmp |= data & mask;
@@ -1799,11 +1812,13 @@ static ssize_t pump_diag_show(struct device *dev, struct device_attribute *attr,
 
 	mutex_lock(&sc->i2c_rw_lock);
 	len = sysfs_emit(buf,
-			 "run=%u active=%d off=%u errors=%u reg06=%02x events06=%02x stat0e=%02x flags0f=%02x vbat_uv=%d ibus_ua=%d read0f=%d\n",
+			 "run=%u active=%d off=%u errors=%u reg06=%02x events06=%02x stat0e=%02x flags0f=%02x vbat_uv=%d ibus_ua=%d read0f=%d id=%02x start00=%d start01=%d start04=%d start05=%d start08=%d pre07=%d or09=%d or0d=%d\n",
 			 sc->pump_run, sc->pump_active, sc->pump_off_samples,
 			 sc->pump_read_errors, sc->pump_status, sc->pump_events, sc->fault_status,
 			 sc->fault_flags, READ_ONCE(sc->vbat_volt), READ_ONCE(sc->ibus_curr),
-			 sc->fault_flags_read);
+			 sc->fault_flags_read, sc->dev_id, sc->start_batovp,
+			 sc->start_batocp, sc->start_busovp, sc->start_busocp,
+			 sc->start_sense, sc->before_disable, sc->fault_wdt, sc->fault_pmid);
 	mutex_unlock(&sc->i2c_rw_lock);
 	return len;
 }
@@ -2000,6 +2015,29 @@ static int sc8548_enable_otg(struct charger_device *chg_dev, bool en)
 	return ret;
 }
 
+/*
+ * Under i2c_rw_lock. Only sample configuration bytes, never latched flags.
+ * Use one attempt per byte, retaining negative errno for missing samples.
+ */
+static int sc8548_config_byte(struct sc8548 *sc, u8 reg)
+{
+	if (sc->skip_reads)
+		return -ENODATA;
+	return i2c_smbus_read_byte_data(sc->client, reg);
+}
+
+static void sc8548_snapshot_config(struct sc8548 *sc)
+{
+	sc->before_disable = -1;
+	sc->fault_wdt = -1;
+	sc->fault_pmid = -1;
+	sc->start_batovp = sc8548_config_byte(sc, SC8548_REG_00);
+	sc->start_batocp = sc8548_config_byte(sc, SC8548_REG_01);
+	sc->start_busovp = sc8548_config_byte(sc, SC8548_REG_04);
+	sc->start_busocp = sc8548_config_byte(sc, SC8548_REG_05);
+	sc->start_sense = sc8548_config_byte(sc, SC8548_REG_08);
+}
+
 static int sc8548_enable_chg(struct charger_device *chg_dev, bool en)
 {
 	int ret = 0;
@@ -2019,6 +2057,7 @@ static int sc8548_enable_chg(struct charger_device *chg_dev, bool en)
 		sc->fault_status = 0;
 		sc->fault_flags = 0;
 		sc->fault_flags_read = false;
+		sc8548_snapshot_config(sc);
 		WRITE_ONCE(sc->vbat_volt, -1);
 		WRITE_ONCE(sc->ibus_curr, -1);
 		WRITE_ONCE(sc->pump_active, true);
@@ -2691,11 +2730,12 @@ static void sc8548_check_fault_status(struct sc8548 *sc) {
 		if (stat & SC8548_PMID2OUT_OVP_FLAG_MASK) {
 			sc_err("SC8548 PMID2OUT OVP\n");
 		}
+		sc_err("PMID2OUT_OVP_UVP:%x\n", stat);
 	}
-	sc_err("PMID2OUT_OVP_UVP:%x\n", stat);
 
-	sc8548_read_byte(sc, SC8548_REG_05, &stat);
-	sc_err("IBUS_OCP_REG:%x\n", stat);
+	ret = sc8548_read_byte(sc, SC8548_REG_05, &stat);
+	if (!ret)
+		sc_err("IBUS_OCP_REG:%x\n", stat);
 	ret = sc8548_read_byte(sc, SC8548_REG_0E, &stat);
 	if (!ret && stat)
 		sc_err("FAULT_STAT = 0x%02X\n", stat);

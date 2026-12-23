@@ -113,6 +113,7 @@ struct sc8548 {
 	/* Last pump run; protected by i2c_rw_lock. Keep evidence across stop. */
 	unsigned int pump_run;
 	unsigned int pump_off_samples;
+	int pump_off_streak; /* -1 until switching is first observed */
 	unsigned int pump_read_errors;
 	u8 pump_status;
 	u8 pump_events;
@@ -256,8 +257,13 @@ static int sc8548_read_byte(struct sc8548 *sc, u8 reg, u8 *data)
 		case SC8548_REG_06:
 			sc->pump_status = *data;
 			sc->pump_events |= *data & ~SC8548_CP_SWITCHING_STAT_MASK;
-			if (!(*data & SC8548_CP_SWITCHING_STAT_MASK))
+			if (*data & SC8548_CP_SWITCHING_STAT_MASK) {
+				sc->pump_off_streak = 0;
+			} else {
 				sc->pump_off_samples++;
+				if (sc->pump_off_streak >= 0 && sc->pump_off_streak < 2)
+					sc->pump_off_streak++;
+			}
 			break;
 		case SC8548_REG_0E:
 			sc->fault_status |= *data;
@@ -2006,6 +2012,7 @@ static int sc8548_enable_chg(struct charger_device *chg_dev, bool en)
 		mutex_lock(&sc->i2c_rw_lock);
 		sc->pump_run++;
 		sc->pump_off_samples = 0;
+		sc->pump_off_streak = -1;
 		sc->pump_read_errors = 0;
 		sc->pump_status = 0;
 		sc->pump_events = 0;
@@ -2019,13 +2026,15 @@ static int sc8548_enable_chg(struct charger_device *chg_dev, bool en)
 	}
 	ret = sc8548_enable_charge(sc, en);
 	/*
-	 * A lost switching event can leave VBUS_ERRORHI set without an IRQ.
+	 * Switching can also stop without VBUS_ERRORHI or an IRQ. Exclude
+	 * startup samples and snapshot loss before the fault reads update REG_06.
 	 * After disabling the converter, drain latched faults through the
 	 * normal notification path before closing the diagnostic window.
 	 */
 	if (!en && !ret && READ_ONCE(sc->pump_active) &&
-	    (READ_ONCE(sc->pump_status) & (SC8548_VBUS_ERRORHI_STAT_MASK |
-	     SC8548_CP_SWITCHING_STAT_MASK)) == SC8548_VBUS_ERRORHI_STAT_MASK) {
+	    (READ_ONCE(sc->pump_off_streak) == 2 ||
+	     (READ_ONCE(sc->pump_status) & (SC8548_VBUS_ERRORHI_STAT_MASK |
+	      SC8548_CP_SWITCHING_STAT_MASK)) == SC8548_VBUS_ERRORHI_STAT_MASK)) {
 		sc8548_check_fault_status(sc);
 		wake_up_interruptible(&sc->wq);
 	}

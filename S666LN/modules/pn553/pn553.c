@@ -515,16 +515,16 @@ static int pn553_set_pwr(struct pn553_dev *pn, unsigned long arg)
 	case 5: {	/* SLM forced download: same sequence, slower steps */
 		unsigned int step = arg == 2 ? 10 : SLM_DL_STEP_MS;
 
+		if (!pn->firm)
+			return -EOPNOTSUPP;
 		if ((cur & (P61_STATE_SPI | P61_STATE_SPI_PRIO)) && !ext_pmu)
 			return -EBUSY;	/* the eSE is in use over SPI: no NFCC reset allowed */
 		pn->nfc_ven_enabled = true;
 		if ((!spi_holds_ven(pn) && !pn->secure_timer_cnt) || ext_pmu) {
 			pn_gpio_set(pn->ven, 1);
 			msleep(step);
-			if (pn->firm) {
-				p61_update_access_state(pn, P61_STATE_DWNLD, true);
-				pn_gpio_set(pn->firm, 1);
-			}
+			p61_update_access_state(pn, P61_STATE_DWNLD, true);
+			pn_gpio_set(pn->firm, 1);
 			msleep(step);
 			pn_gpio_set(pn->ven, 0);
 			msleep(step);
@@ -548,11 +548,11 @@ static int pn553_set_pwr(struct pn553_dev *pn, unsigned long arg)
 		}
 		return 0;
 	case 4:		/* DWL_REQ high (download mode from the NFC service) */
-		if (pn->firm) {
-			p61_update_access_state(pn, P61_STATE_DWNLD, true);
-			pn_gpio_set(pn->firm, 1);
-			msleep(10);
-		}
+		if (!pn->firm)
+			return -EOPNOTSUPP;
+		p61_update_access_state(pn, P61_STATE_DWNLD, true);
+		pn_gpio_set(pn->firm, 1);
+		usleep_range(10000, 11000);
 		return 0;
 	default:
 		return -EINVAL;
@@ -801,6 +801,8 @@ static long pn553_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		secure_timer_operation(pn, arg);
 		break;
 	case PN_SET_FIRM_GPIO:
+		if (!pn->firm && arg)
+			return -EOPNOTSUPP;
 		pn_gpio_set(pn->firm, !!arg);
 		break;
 	default:
@@ -860,6 +862,36 @@ static int pn553_gpio(struct device *dev, const char *prop, unsigned long flags,
 	return 0;
 }
 
+/*
+ * The RS4 overlay also lists the second FS1599 enable line as DWL_REQ.
+ * Leave it to the amplifier regardless of probe order. Normal NFC uses VEN
+ * and IRQ; never drive the speaker line during a download or shutdown.
+ */
+static int pn553_request_dwl(struct device *dev, struct gpio_desc **firm)
+{
+	const char *prop = "nxp,pn544-fw-dwnld";
+	struct device_node *audio;
+	int dwl, speaker;
+
+	*firm = NULL;
+	dwl = of_get_named_gpio(dev->of_node, prop, 0);
+	if (dwl < 0)
+		return dev_err_probe(dev, dwl, "missing %s\n", prop);
+
+	audio = of_find_compatible_node(NULL, NULL, "tran_audio,audio");
+	if (audio) {
+		speaker = of_get_named_gpio(audio, "dual_speaker_gpio", 0);
+		of_node_put(audio);
+		if (speaker == -EPROBE_DEFER)
+			return -EPROBE_DEFER;
+		if (speaker == dwl) {
+			dev_info(dev, "DWL_REQ GPIO %d reserved for second speaker\n", dwl);
+			return 0;
+		}
+	}
+	return pn553_gpio(dev, prop, GPIOF_OUT_INIT_LOW, "nfc_firm_gpio", true, firm);
+}
+
 static void pn553_release_service_pid(void *data)
 {
 	struct pn553_dev *pn = data;
@@ -883,7 +915,7 @@ static int pn553_probe(struct i2c_client *client)
 
 	ret = pn553_gpio(dev, "nxp,pn544-irq", GPIOF_IN, "nfc_irq_gpio", true, &pn->irq_gpio) ?:
 	      pn553_gpio(dev, "nxp,pn544-ven", GPIOF_OUT_INIT_LOW, "nfc_reset_gpio", true, &pn->ven) ?:
-	      pn553_gpio(dev, "nxp,pn544-fw-dwnld", GPIOF_OUT_INIT_LOW, "nfc_firm_gpio", true, &pn->firm) ?:
+	      pn553_request_dwl(dev, &pn->firm) ?:
 	      pn553_gpio(dev, "nxp,pn544-ese-pwr", GPIOF_OUT_INIT_LOW, "nfc_ese_pwr", false, &pn->ese_pwr) ?:
 	      pn553_gpio(dev, "nxp,pn544-iso-pwr-rst", GPIOF_OUT_INIT_HIGH, "nfc_iso_rst", false, &pn->iso_rst);
 	if (ret)
@@ -939,7 +971,8 @@ static int pn553_probe(struct i2c_client *client)
 		goto err_irq;
 	}
 	dev_info(dev, "NFC controller on irq %d (ven=%d dwl=%d ese_pwr=%d)\n", client->irq, desc_to_gpio(pn->ven),
-		 desc_to_gpio(pn->firm), pn->ese_pwr ? desc_to_gpio(pn->ese_pwr) : -1);
+		 pn->firm ? desc_to_gpio(pn->firm) : -1,
+		 pn->ese_pwr ? desc_to_gpio(pn->ese_pwr) : -1);
 	return 0;
 
 err_irq:

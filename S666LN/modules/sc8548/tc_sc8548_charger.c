@@ -118,6 +118,7 @@ struct sc8548 {
 	u8 pump_events;
 	u8 fault_status;
 	u8 fault_flags;
+	bool fault_flags_read;
 	bool pump_active;
 
 	int  vbus_error;
@@ -263,6 +264,7 @@ static int sc8548_read_byte(struct sc8548 *sc, u8 reg, u8 *data)
 			break;
 		case SC8548_REG_0F:
 			sc->fault_flags |= *data;
+			sc->fault_flags_read = true;
 			break;
 		}
 	}
@@ -1791,10 +1793,11 @@ static ssize_t pump_diag_show(struct device *dev, struct device_attribute *attr,
 
 	mutex_lock(&sc->i2c_rw_lock);
 	len = sysfs_emit(buf,
-			 "run=%u active=%d off=%u errors=%u reg06=%02x events06=%02x stat0e=%02x flags0f=%02x vbat_uv=%d ibus_ua=%d\n",
+			 "run=%u active=%d off=%u errors=%u reg06=%02x events06=%02x stat0e=%02x flags0f=%02x vbat_uv=%d ibus_ua=%d read0f=%d\n",
 			 sc->pump_run, sc->pump_active, sc->pump_off_samples,
 			 sc->pump_read_errors, sc->pump_status, sc->pump_events, sc->fault_status,
-			 sc->fault_flags, READ_ONCE(sc->vbat_volt), READ_ONCE(sc->ibus_curr));
+			 sc->fault_flags, READ_ONCE(sc->vbat_volt), READ_ONCE(sc->ibus_curr),
+			 sc->fault_flags_read);
 	mutex_unlock(&sc->i2c_rw_lock);
 	return len;
 }
@@ -2008,12 +2011,24 @@ static int sc8548_enable_chg(struct charger_device *chg_dev, bool en)
 		sc->pump_events = 0;
 		sc->fault_status = 0;
 		sc->fault_flags = 0;
+		sc->fault_flags_read = false;
 		WRITE_ONCE(sc->vbat_volt, -1);
 		WRITE_ONCE(sc->ibus_curr, -1);
 		WRITE_ONCE(sc->pump_active, true);
 		mutex_unlock(&sc->i2c_rw_lock);
 	}
 	ret = sc8548_enable_charge(sc, en);
+	/*
+	 * A lost switching event can leave VBUS_ERRORHI set without an IRQ.
+	 * After disabling the converter, drain latched faults through the
+	 * normal notification path before closing the diagnostic window.
+	 */
+	if (!en && !ret && READ_ONCE(sc->pump_active) &&
+	    (READ_ONCE(sc->pump_status) & (SC8548_VBUS_ERRORHI_STAT_MASK |
+	     SC8548_CP_SWITCHING_STAT_MASK)) == SC8548_VBUS_ERRORHI_STAT_MASK) {
+		sc8548_check_fault_status(sc);
+		wake_up_interruptible(&sc->wq);
+	}
 	if ((en && ret) || (!en && !ret)) {
 		mutex_lock(&sc->i2c_rw_lock);
 		WRITE_ONCE(sc->pump_active, false);

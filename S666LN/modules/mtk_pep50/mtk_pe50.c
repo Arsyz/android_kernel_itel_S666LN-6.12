@@ -3051,6 +3051,25 @@ retry:
 	return ret < 0 ? ret : -EINVAL;
 }
 
+/*
+ * RS4: two RFC ramps starting below 4.2 V lost switching just after
+ * 1.79-1.83 A input. Use the lowest single-pump DT tier for these
+ * sessions pending fault characterization. Use pre-charge voltage:
+ * loaded VBAT crossed 4.2 V during both ramps.
+ */
+static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
+{
+	struct pe50_algo_data *data = info->data;
+	struct pe50_algo_desc *desc = info->desc;
+
+	if (data->algo_num != PE50_ALGO_NUM_RFC ||
+	    data->is_dvchg_exist[PE50_DVCHG_SLAVE] ||
+	    data->zcv >= desc->idvchg_ss_step2_vbat)
+		return limit;
+
+	return min(limit, desc->ita_level[PE50_RCABLE_BAD3]);
+}
+
 /* MEASURE_R with a constant voltage TA (or one without measurement) */
 static int pe50_algo_measure_r_with_ta_cv(struct pe50_algo_info *info, bool *err)
 {
@@ -3083,6 +3102,9 @@ select_ita:
 		PE50_ERR("select dvchg ita lmt fail(%d)\n", ret);
 		return ret;
 	}
+	if (pe50_rfc_ramp_limit(info, data->ita_lmt) < data->ita_lmt)
+		PE50_ERR("RFC ramp derated: zcv=%u mV input tier=%u mA\n",
+			 data->zcv, desc->ita_level[PE50_RCABLE_BAD3]);
 	data->err_retry_cnt = 0;
 	data->state = PE50_ALGO_SS_DVCHG;
 	return 0;
@@ -3332,7 +3354,7 @@ repeat:
 	}
 
 	ita = data->ita_setting;
-	lmt = pe50_get_idvchg_lmt(info);
+	lmt = pe50_rfc_ramp_limit(info, pe50_get_idvchg_lmt(info));
 	if (lmt < data->idvchg_term) {
 		PE50_INFO("idvchg_lmt(%d) < idvchg_term(%d)\n", lmt, data->idvchg_term);
 		return -EINVAL;
@@ -3381,7 +3403,7 @@ repeat:
 			  (u32)auth->vcap_max);
 		ita = lmt;
 	}
-	ret = pe50_set_ta_cap_cv(info, vta, ita);
+	ret = pe50_set_ta_cap_cv(info, vta, pe50_rfc_ramp_limit(info, ita));
 	if (ret < 0) {
 		PE50_ERR("set ta cap fail(%d)\n", ret);
 		*err = true;
@@ -3646,7 +3668,7 @@ static int pe50_algo_cc_cv_with_ta_cv(struct pe50_algo_info *info, bool *err)
 		}
 	}
 
-	lmt = pe50_get_idvchg_lmt(info);
+	lmt = pe50_rfc_ramp_limit(info, pe50_get_idvchg_lmt(info));
 	if (lmt < data->idvchg_term) {
 		PE50_INFO("idvchg_lmt(%d) < idvchg_term(%d)\n", lmt, data->idvchg_term);
 		return -EINVAL;
@@ -3659,7 +3681,7 @@ static int pe50_algo_cc_cv_with_ta_cv(struct pe50_algo_info *info, bool *err)
 			PE50_INFO("--vta, ita(meas,lmt)=(%d,%d)\n", data->ita_measure, lmt);
 		} else if (!data->is_vbat_over_cv) {
 			if ((u32)vbat <= data->cv_lower_bound &&
-			    data->ita_measure <= lmt - gap - auth->reserved0 &&
+			    (u64)data->ita_measure + gap + auth->reserved0 <= lmt &&
 			    vta < (u32)auth->vcap_max && !data->vta_stuck) {
 				vta = min(vta + auth->vta_step, (u32)auth->vcap_max);
 				ita = min(ita + gap, lmt);
@@ -3675,7 +3697,7 @@ static int pe50_algo_cc_cv_with_ta_cv(struct pe50_algo_info *info, bool *err)
 		data->is_vbat_over_cv = true;
 	}
 
-	ret = pe50_set_ta_cap_cv(info, vta, ita);
+	ret = pe50_set_ta_cap_cv(info, vta, pe50_rfc_ramp_limit(info, ita));
 	if (ret < 0) {
 		PE50_ERR("set_ta_cap fail(%d)\n", ret);
 		*err = true;

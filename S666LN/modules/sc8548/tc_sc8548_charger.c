@@ -122,6 +122,7 @@ struct sc8548 {
 	bool fault_flags_read;
 	int start_batovp, start_batocp, start_busovp, start_busocp, start_sense;
 	int before_disable, fault_wdt, fault_pmid;
+	int init_pmid;
 	bool pump_active;
 
 	int  vbus_error;
@@ -1712,11 +1713,43 @@ static int sc8548_init_regulation(struct sc8548 *sc)
 	return 0;
 }
 
+static int sc8548_init_pmid(struct sc8548 *sc)
+{
+	const u8 mask = SC8548_PMID2OUT_UVP_MASK | SC8548_PMID2OUT_OVP_MASK;
+	const u8 rs4 = (SC8548_PMID2OUT_UVP_U_100MV << SC8548_PMID2OUT_UVP_SHIFT) |
+		       (SC8548D_PMID2OUT_OVP_400MV << SC8548_PMID2OUT_OVP_SHIFT);
+	u8 reg;
+	int ret;
+
+	/*
+	 * The RS4 5.10 boot log reports 0x50. If the D variant already has
+	 * that window after reset, retain it instead of widening both limits.
+	 * The low nibble contains flags and live status, not configuration.
+	 */
+	if (sc->dev_id == SC8548D_DEVICE_ID && !sc->sc8548e) {
+		ret = sc8548_read_byte(sc, SC8548_REG_0D, &reg);
+		if (ret)
+			return ret;
+		WRITE_ONCE(sc->init_pmid, reg);
+		if ((reg & mask) == rs4)
+			return 0;
+	}
+
+	ret = sc8548_update_bits(sc, SC8548_REG_0D, SC8548_PMID2OUT_UVP_MASK,
+				 SC8548_PMID2OUT_UVP_U_200MV << SC8548_PMID2OUT_UVP_SHIFT);
+	if (ret)
+		return ret;
+	return sc8548_update_bits(sc, SC8548_REG_0D, SC8548_PMID2OUT_OVP_MASK,
+				  (sc->dev_id == SC8548_DEVICE_ID ? SC8548_PMID2OUT_OVP_500MV :
+				   SC8548D_PMID2OUT_OVP_600MV) << SC8548_PMID2OUT_OVP_SHIFT);
+}
+
 static int sc8548_init_device(struct sc8548 *sc)
 {
 	int ret;
 
 	WRITE_ONCE(sc->protection_ready, false);
+	WRITE_ONCE(sc->init_pmid, -1);
 	ret = sc8548_enable_charge(sc, false);
 	if (ret)
 		return ret;
@@ -1750,13 +1783,7 @@ static int sc8548_init_device(struct sc8548 *sc)
 	ret = sc8548_set_freq_shift(sc, SC8548_FREQ_SHIFT_NORMINAL);
 	if (ret)
 		return ret;
-	ret = sc8548_update_bits(sc, SC8548_REG_0D, SC8548_PMID2OUT_UVP_MASK,
-			SC8548_PMID2OUT_UVP_U_200MV << SC8548_PMID2OUT_UVP_SHIFT);
-	if (ret)
-		return ret;
-	ret = sc8548_update_bits(sc, SC8548_REG_0D, SC8548_PMID2OUT_OVP_MASK,
-			(sc->dev_id == SC8548_DEVICE_ID ? SC8548_PMID2OUT_OVP_500MV :
-			 SC8548D_PMID2OUT_OVP_600MV) << SC8548_PMID2OUT_OVP_SHIFT);
+	ret = sc8548_init_pmid(sc);
 	if (!ret && sc->dev_id == SC8548_DEVICE_ID)
 		ret = sc8548_update_bits(sc, SC8548_REG_05, SC8548_IBUS_UCP_FALL_DEGLITCH_SET_MASK,
 				SC8548_IBUS_UCP_FALL_DEGLITCH_SET_5MS << SC8548_IBUS_UCP_FALL_DEGLITCH_SET_SHIFT);
@@ -1812,13 +1839,14 @@ static ssize_t pump_diag_show(struct device *dev, struct device_attribute *attr,
 
 	mutex_lock(&sc->i2c_rw_lock);
 	len = sysfs_emit(buf,
-			 "run=%u active=%d off=%u errors=%u reg06=%02x events06=%02x stat0e=%02x flags0f=%02x vbat_uv=%d ibus_ua=%d read0f=%d id=%02x start00=%d start01=%d start04=%d start05=%d start08=%d pre07=%d or09=%d or0d=%d\n",
+			 "run=%u active=%d off=%u errors=%u reg06=%02x events06=%02x stat0e=%02x flags0f=%02x vbat_uv=%d ibus_ua=%d read0f=%d id=%02x start00=%d start01=%d start04=%d start05=%d start08=%d pre07=%d or09=%d or0d=%d init0d=%d\n",
 			 sc->pump_run, sc->pump_active, sc->pump_off_samples,
 			 sc->pump_read_errors, sc->pump_status, sc->pump_events, sc->fault_status,
 			 sc->fault_flags, READ_ONCE(sc->vbat_volt), READ_ONCE(sc->ibus_curr),
 			 sc->fault_flags_read, sc->dev_id, sc->start_batovp,
 			 sc->start_batocp, sc->start_busovp, sc->start_busocp,
-			 sc->start_sense, sc->before_disable, sc->fault_wdt, sc->fault_pmid);
+			 sc->start_sense, sc->before_disable, sc->fault_wdt, sc->fault_pmid,
+			 READ_ONCE(sc->init_pmid));
 	mutex_unlock(&sc->i2c_rw_lock);
 	return len;
 }

@@ -5,6 +5,7 @@
  * sound/soc/transsion/fs1599 in ramabondanp/alps-kernel_device_modules
  * 701c96fc85841ce37b66dade93104088e3b037e5.
  */
+#include <linux/cleanup.h>
 #include <linux/crc16.h>
 #include <linux/delay.h>
 #include <linux/firmware.h>
@@ -30,12 +31,14 @@ struct fs1599 {
 	u16 supported;
 	int reset;
 	bool shared_dwl;
+	bool resume_after_dwl;
 	bool running;
 };
 
 /* Serialize both I2C buses against mixer, DAPM and device removal. */
 static DEFINE_MUTEX(fs_lock);
 static struct fs1599 *amps[2];
+static int dwl_gpio = -1;
 static unsigned int scene;
 static bool powered, stopped;
 
@@ -257,11 +260,79 @@ reset:
 	return ret;
 }
 
+/* Called under fs_lock. DAPM or the mixer may have changed during reset. */
+static void fs_resume_secondary(void)
+{
+	struct fs1599 *amp = amps[1];
+	int ret;
+
+	if (!amp || !amp->resume_after_dwl)
+		return;
+	amp->resume_after_dwl = false;
+	if (!powered || stopped || !(amp->supported & BIT(scene)))
+		return;
+	ret = fs_start(amp);
+	if (ret)
+		dev_err(amp->dev, "cannot restore speaker after NFC reset: %d\n", ret);
+}
+
+/*
+ * PN553 takes p61_state_mutex before fs_lock. Never hold fs_lock across
+ * NFC ioctls. The GPIO request excludes other owners while VEN changes.
+ */
+int rs4_fs1599_dwl_get(int gpio)
+{
+	struct fs1599 *amp;
+	int ret;
+
+	mutex_lock(&fs_lock);
+	amp = amps[1];
+	if (dwl_gpio >= 0 || (amp && (!amp->shared_dwl || amp->reset != gpio))) {
+		ret = -EBUSY;
+		goto out;
+	}
+	if (amp && amp->running) {
+		amp->resume_after_dwl = true;
+		fs_off(amp);
+	}
+	ret = gpio_request(gpio, "nfc_firm_gpio");
+	if (ret)
+		goto restore;
+	ret = gpio_direction_output(gpio, 0);
+	if (ret) {
+		gpio_free(gpio);
+		goto restore;
+	}
+	dwl_gpio = gpio;
+	goto out;
+restore:
+	fs_resume_secondary();
+out:
+	mutex_unlock(&fs_lock);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(rs4_fs1599_dwl_get);
+
+void rs4_fs1599_dwl_put(int gpio)
+{
+	mutex_lock(&fs_lock);
+	if (gpio >= 0 && dwl_gpio == gpio) {
+		gpio_set_value_cansleep(gpio, 0);
+		gpio_free(gpio);
+		dwl_gpio = -1;
+		fs_resume_secondary();
+	}
+	mutex_unlock(&fs_lock);
+}
+EXPORT_SYMBOL_GPL(rs4_fs1599_dwl_put);
+
 static int fs_sync(void)
 {
 	int i, ret = 0;
 	bool active = false;
 
+	if (amps[1])
+		amps[1]->resume_after_dwl = false;
 	for (i = 0; i < ARRAY_SIZE(amps); i++)
 		if (amps[i])
 			fs_off(amps[i]);
@@ -277,6 +348,11 @@ static int fs_sync(void)
 			break;
 		if (!(amp->supported & BIT(scene)))
 			continue;
+		if (amp->shared_dwl && dwl_gpio == amp->reset) {
+			amp->resume_after_dwl = true;
+			active = true;
+			continue;
+		}
 		ret = fs_start(amp);
 		if (ret)
 			break;
@@ -403,7 +479,12 @@ static int fs_probe(struct i2c_client *client)
 			amp->shared_dwl = ret == amp->reset;
 		}
 	}
+	guard(mutex)(&fs_lock);
+	if (amps[index])
+		return -EBUSY;
 	if (amp->shared_dwl) {
+		if (dwl_gpio == amp->reset)
+			return -EPROBE_DEFER;
 		ret = fs_claim_reset(amp);
 		if (ret)
 			return dev_err_probe(dev, ret, "shared PA enable GPIO\n");
@@ -418,15 +499,9 @@ static int fs_probe(struct i2c_client *client)
 	if (ret)
 		return dev_err_probe(dev, ret, "FS1599 identification failed\n");
 	i2c_set_clientdata(client, amp);
-	mutex_lock(&fs_lock);
-	if (amps[index]) {
-		mutex_unlock(&fs_lock);
-		return -EBUSY;
-	}
 	amps[index] = amp;
 	if (powered && !stopped)
 		fs_sync();
-	mutex_unlock(&fs_lock);
 	dev_info(dev, "RS4 FS1599 ready\n");
 	return 0;
 }

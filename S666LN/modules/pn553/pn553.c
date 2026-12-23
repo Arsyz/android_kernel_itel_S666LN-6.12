@@ -27,6 +27,7 @@
 #include <linux/uaccess.h>
 #include <linux/wait.h>
 #include <linux/workqueue.h>
+#include <rs4_fs1599.h>
 
 #define PN544_MAGIC		0xE9
 
@@ -483,7 +484,7 @@ static long set_jcop_download_state(struct pn553_dev *pn, unsigned long arg)
 /* ioctl                                                                                         */
 /* --------------------------------------------------------------------------------------------- */
 
-/* Serialize download requests with p61_state_mutex before pulsing VEN. */
+/* Serialize normal boot and download requests with p61_state_mutex. */
 static int pn553_claim_dwl(struct pn553_dev *pn)
 {
 	int gpio = pn->shared_dwl_gpio;
@@ -493,14 +494,9 @@ static int pn553_claim_dwl(struct pn553_dev *pn)
 		return 0;
 	if (gpio < 0)
 		return -EOPNOTSUPP;
-	ret = gpio_request(gpio, "nfc_firm_gpio");
+	ret = rs4_fs1599_dwl_get(gpio);
 	if (ret)
 		return ret;
-	ret = gpio_direction_output(gpio, 0);
-	if (ret) {
-		gpio_free(gpio);
-		return ret;
-	}
 	pn->firm = gpio_to_desc(gpio);
 	return 0;
 }
@@ -511,10 +507,11 @@ static void pn553_release_dwl(struct pn553_dev *pn)
 		p61_update_access_state(pn, P61_STATE_DWNLD, false);
 	if (!pn->firm)
 		return;
-	pn_gpio_set(pn->firm, 0);
 	if (pn->shared_dwl_gpio >= 0) {
-		gpio_free(pn->shared_dwl_gpio);
 		pn->firm = NULL;
+		rs4_fs1599_dwl_put(pn->shared_dwl_gpio);
+	} else {
+		pn_gpio_set(pn->firm, 0);
 	}
 }
 
@@ -534,15 +531,31 @@ static int pn553_set_pwr(struct pn553_dev *pn, unsigned long arg)
 			pn_gpio_set(pn->ven, 0);
 		pn553_release_dwl(pn);
 		return 0;
-	case 1:		/* power on */
+	case 1: {	/* power on */
+		bool drive_ven = !spi_holds_ven(pn) || ext_pmu;
+		bool shared_boot = drive_ven && pn->shared_dwl_gpio >= 0 &&
+				   (!pn->nfc_ven_enabled || pn->firm);
+
+		/* DWL_REQ must be low when VEN rises, even during playback. */
+		if (shared_boot) {
+			ret = pn553_claim_dwl(pn);
+			if (ret)
+				return ret;
+			pn_gpio_set(pn->firm, 0);
+			usleep_range(2000, 2500);
+		}
 		if (!(cur & (P61_STATE_WIRED | P61_STATE_SPI | P61_STATE_SPI_PRIO)))
 			p61_update_access_state(pn, P61_STATE_IDLE, true);
-		pn_gpio_set(pn->firm, 0);
+		if (pn->shared_dwl_gpio < 0)
+			pn_gpio_set(pn->firm, 0);
 		pn->nfc_ven_enabled = true;
-		if (!spi_holds_ven(pn) || ext_pmu)
+		if (drive_ven)
 			pn_gpio_set(pn->ven, 1);
+		if (shared_boot)
+			usleep_range(10000, 12000);
 		pn553_release_dwl(pn);
 		return 0;
+	}
 	case 2:		/* download mode */
 	case 5: {	/* SLM forced download: same sequence, slower steps */
 		unsigned int step = arg == 2 ? 10 : SLM_DL_STEP_MS;
@@ -908,7 +921,7 @@ static int pn553_gpio(struct device *dev, const char *prop, unsigned long flags,
 
 /*
  * The RS4 overlay also lists the second FS1599 enable line as DWL_REQ.
- * Normal NFC uses VEN and IRQ. Request the shared GPIO only for downloads.
+ * Reserve the shared GPIO during normal startup and firmware downloads.
  */
 static int pn553_request_dwl(struct device *dev, struct pn553_dev *pn)
 {

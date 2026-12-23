@@ -110,6 +110,15 @@ struct sc8548 {
 
 	bool usb_present;
 	bool charge_enabled; /* Register bit status */
+	/* Last pump run; protected by i2c_rw_lock. Keep evidence across stop. */
+	unsigned int pump_run;
+	unsigned int pump_off_samples;
+	unsigned int pump_read_errors;
+	u8 pump_status;
+	u8 pump_events;
+	u8 fault_status;
+	u8 fault_flags;
+	bool pump_active;
 
 	int  vbus_error;
 	int charger_mode;
@@ -239,6 +248,24 @@ static int sc8548_read_byte(struct sc8548 *sc, u8 reg, u8 *data)
 
 	mutex_lock(&sc->i2c_rw_lock);
 	ret = __sc8548_read_byte(sc, reg, data);
+	if (ret && sc->pump_active && reg == SC8548_REG_06)
+		sc->pump_read_errors++;
+	if (!ret && sc->pump_active) {
+		switch (reg) {
+		case SC8548_REG_06:
+			sc->pump_status = *data;
+			sc->pump_events |= *data & ~SC8548_CP_SWITCHING_STAT_MASK;
+			if (!(*data & SC8548_CP_SWITCHING_STAT_MASK))
+				sc->pump_off_samples++;
+			break;
+		case SC8548_REG_0E:
+			sc->fault_status |= *data;
+			break;
+		case SC8548_REG_0F:
+			sc->fault_flags |= *data;
+			break;
+		}
+	}
 	mutex_unlock(&sc->i2c_rw_lock);
 
 	return ret;
@@ -1735,6 +1762,50 @@ static enum power_supply_property sc8548_charger_props[] = {
 	//POWER_SUPPLY_PROP_CHARGE_MODE,
 };
 
+/*
+ * The enable request in REG_07 can outlive actual conversion. Leave the
+ * latched REG_0F flags to the interrupt handler.
+ */
+static int sc8548_pump_status(struct sc8548 *sc, int *status)
+{
+	u8 reg, fault;
+	int ret;
+
+	ret = sc8548_read_byte(sc, SC8548_REG_06, &reg);
+	if (ret)
+		return ret;
+	if (reg & SC8548_CP_SWITCHING_STAT_MASK) {
+		*status = POWER_SUPPLY_STATUS_CHARGING;
+	} else {
+		*status = POWER_SUPPLY_STATUS_NOT_CHARGING;
+		if (READ_ONCE(sc->pump_active))
+			sc8548_read_byte(sc, SC8548_REG_0E, &fault);
+	}
+	return 0;
+}
+
+static ssize_t pump_diag_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct sc8548 *sc = dev_get_drvdata(dev);
+	ssize_t len;
+
+	mutex_lock(&sc->i2c_rw_lock);
+	len = sysfs_emit(buf,
+			 "run=%u active=%d off=%u errors=%u reg06=%02x events06=%02x stat0e=%02x flags0f=%02x vbat_uv=%d ibus_ua=%d\n",
+			 sc->pump_run, sc->pump_active, sc->pump_off_samples,
+			 sc->pump_read_errors, sc->pump_status, sc->pump_events, sc->fault_status,
+			 sc->fault_flags, READ_ONCE(sc->vbat_volt), READ_ONCE(sc->ibus_curr));
+	mutex_unlock(&sc->i2c_rw_lock);
+	return len;
+}
+static DEVICE_ATTR_RO(pump_diag);
+
+static struct attribute *sc8548_attrs[] = {
+	&dev_attr_pump_diag.attr,
+	NULL,
+};
+ATTRIBUTE_GROUPS(sc8548);
+
 static int sc8548_charger_get_property(struct power_supply *psy,
 				enum power_supply_property psp,
 				union power_supply_propval *val)
@@ -1750,8 +1821,7 @@ static int sc8548_charger_get_property(struct power_supply *psy,
 		val->intval = sc->charge_enabled;
 		break;*/
 	case POWER_SUPPLY_PROP_STATUS:
-		val->intval = 0;
-		break;
+		return sc8548_pump_status(sc, &val->intval);
 	case POWER_SUPPLY_PROP_PRESENT:
 		val->intval = sc->usb_present;
 		break;
@@ -1930,8 +2000,25 @@ static int sc8548_enable_chg(struct charger_device *chg_dev, bool en)
 		ret = sc8548_set_wdt(sc, 30000);
 		if (ret)
 			return ret;
+		mutex_lock(&sc->i2c_rw_lock);
+		sc->pump_run++;
+		sc->pump_off_samples = 0;
+		sc->pump_read_errors = 0;
+		sc->pump_status = 0;
+		sc->pump_events = 0;
+		sc->fault_status = 0;
+		sc->fault_flags = 0;
+		WRITE_ONCE(sc->vbat_volt, -1);
+		WRITE_ONCE(sc->ibus_curr, -1);
+		WRITE_ONCE(sc->pump_active, true);
+		mutex_unlock(&sc->i2c_rw_lock);
 	}
 	ret = sc8548_enable_charge(sc, en);
+	if ((en && ret) || (!en && !ret)) {
+		mutex_lock(&sc->i2c_rw_lock);
+		WRITE_ONCE(sc->pump_active, false);
+		mutex_unlock(&sc->i2c_rw_lock);
+	}
 	if (!en && !ret)
 		return sc8548_set_wdt(sc, 0);
 	return ret;
@@ -1966,6 +2053,12 @@ static int sc8548_get_adc(struct charger_device *chg_dev,
 		return ret;
 	}
 
+	if (READ_ONCE(sc->pump_active)) {
+		if (sc_channel == ADC_VBAT)
+			WRITE_ONCE(sc->vbat_volt, *min);
+		else if (sc_channel == ADC_IBUS)
+			WRITE_ONCE(sc->ibus_curr, *min);
+	}
 	*max = *min;
 
 	return ret;
@@ -2807,6 +2900,7 @@ static struct i2c_driver sc8548_charger_driver = {
 		.name   = "sc8548-charger",
 		.owner  = THIS_MODULE,
 		.of_match_table = sc8548_charger_match_table,
+		.dev_groups = sc8548_groups,
 		.pm = &sc8548_pm_ops,
 	},
 	.id_table   = sc8548_charger_id,

@@ -729,6 +729,39 @@ static u32 pe50_get_ita_pwr_lmt_by_vta(struct pe50_algo_info *info, u32 vta)
 	return min(ita, data->ita_lmt);
 }
 
+/*
+ * During RFC soft start a stopped converter looks like spare input current.
+ * Verify switching before increasing voltage, but leave the initial VBUS
+ * alignment (before the pump is enabled) and downward steps alone.
+ */
+static int pe50_check_rfc_pump(struct pe50_algo_data *data, u32 vta)
+{
+	union power_supply_propval status = {};
+	struct power_supply *psy;
+	int ret, i;
+
+	if (data->algo_num != PE50_ALGO_NUM_RFC || vta <= data->vta_setting ||
+	    (data->state != PE50_ALGO_SS_DVCHG && data->state != PE50_ALGO_CC_CV))
+		return 0;
+	if (!data->is_dvchg_en[PE50_DVCHG_MASTER])
+		return -EIO;
+
+	psy = power_supply_get_by_name("primary_dvchg");
+	if (!psy)
+		return -ENODEV;
+	for (i = 0; i < 2; i++) {
+		if (i)
+			msleep(25);
+		ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_STATUS, &status);
+		if (!ret && status.intval == POWER_SUPPLY_STATUS_CHARGING)
+			break;
+		if (!ret)
+			ret = -EIO;
+	}
+	power_supply_put(psy);
+	return ret;
+}
+
 static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 {
 	struct pe50_algo_desc *desc = info->desc;
@@ -815,6 +848,14 @@ static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 			return 0;
 		}
 
+		ret = pe50_check_rfc_pump(data, vta);
+		if (ret || (data->algo_num == PE50_ALGO_NUM_RFC &&
+			    (atomic_read(&data->stop_algo) || pe50_is_hwerr_notified(info)))) {
+			PE50_ERR("abort CV step %u->%u mV, ibus=%u mA, pump check=%d\n",
+				 data->vta_setting, vta, prev_ita_meas, ret);
+			pe50_stop(info, &sinfo);
+			return -EIO;
+		}
 		ret = pe50_hal_set_ta_cap(info->alg, vta, ita);
 		if (ret < 0) {
 			PE50_ERR("set ta cap fail(%d)\n", ret);

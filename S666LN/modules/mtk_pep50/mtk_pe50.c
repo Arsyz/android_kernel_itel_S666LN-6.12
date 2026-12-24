@@ -69,6 +69,13 @@ static int log_level = 1;
 module_param(log_level, int, 0644);
 MODULE_PARM_DESC(log_level, "pe50 log level");
 
+/* RS4: 1650 mA is the highest input current validated on the single pump. */
+#define PE50_RFC_INPUT_MIN_MA	1000U
+#define PE50_RFC_INPUT_MAX_MA	3000U
+static unsigned int rfc_input_limit_ma = 1650;
+module_param(rfc_input_limit_ma, uint, 0644);
+MODULE_PARM_DESC(rfc_input_limit_ma, "single-pump RFC input limit in mA (1000-3000)");
+
 static bool pe50_lcd_on;
 static bool lcd_on_state;
 static int lcd_on_time_limit;
@@ -150,6 +157,9 @@ static int tran_pe5_set_bat_cycle_cv(struct pe50_algo_info *info)
 		cycle = mtk->tran.bat_cycle;
 		thr = mtk->tran.cycle_thr_dt;
 	}
+	/* Without thresholds every battery would match the most aged set. */
+	if (!thr[0])
+		return 0;
 	if (cycle >= thr[2])
 		desc->ffc_lt = desc->ffc_gera[0];
 	else if (cycle >= thr[1])
@@ -3052,21 +3062,22 @@ retry:
 }
 
 /*
- * RS4: cap low-start RFC at the single-pump limit in the base DTS.
- * The live DT can allow 4 A. Use pre-charge voltage because loaded
- * VBAT can cross 4.2 V during the ramp.
+ * RS4: the pump turned itself off near 1.7 A input at two different battery
+ * voltages, so cap every single-pump RFC session. The limit is adjustable
+ * at runtime to find the cause. It never raises another limit.
  */
 static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
 {
 	struct pe50_algo_data *data = info->data;
-	struct pe50_algo_desc *desc = info->desc;
+	u32 cap;
 
 	if (data->algo_num != PE50_ALGO_NUM_RFC ||
-	    data->is_dvchg_exist[PE50_DVCHG_SLAVE] ||
-	    data->zcv >= desc->idvchg_ss_step2_vbat)
+	    data->is_dvchg_exist[PE50_DVCHG_SLAVE])
 		return limit;
 
-	return min(limit, 3000U);
+	cap = clamp(READ_ONCE(rfc_input_limit_ma), PE50_RFC_INPUT_MIN_MA,
+		    PE50_RFC_INPUT_MAX_MA);
+	return min(limit, cap);
 }
 
 /* MEASURE_R with a constant voltage TA (or one without measurement) */

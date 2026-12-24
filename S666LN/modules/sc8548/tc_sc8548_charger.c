@@ -1574,7 +1574,11 @@ static int sc8548_init_protection(struct sc8548 *sc)
 	ret = sc8548_enable_batovp(sc, true);
 	if (ret)
 		return ret;
-	ret = sc8548_enable_batocp(sc, true);
+	/*
+	 * Stock V1661 keeps the pump's battery OCP disabled. With it enabled the
+	 * pump trips near 3.4 A although the threshold is 8.3 A.
+	 */
+	ret = sc8548_enable_batocp(sc, false);
 	if (ret)
 		return ret;
 	ret = sc8548_enable_busovp(sc, true);

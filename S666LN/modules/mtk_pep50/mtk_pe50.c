@@ -3052,9 +3052,9 @@ retry:
 }
 
 /*
- * RS4: low-start RFC runs lost switching near 1.74 A. After a stable
- * 1.50 A run, test five more 30 mA RFC steps. Keep the cap for the
- * whole session: loaded VBAT can cross 4.2 V during the ramp.
+ * RS4: cap low-start RFC at the single-pump limit in the base DTS.
+ * The live DT can allow 4 A. Use pre-charge voltage because loaded
+ * VBAT can cross 4.2 V during the ramp.
  */
 static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
 {
@@ -3066,7 +3066,7 @@ static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
 	    data->zcv >= desc->idvchg_ss_step2_vbat)
 		return limit;
 
-	return min(limit, 1650U);
+	return min(limit, 3000U);
 }
 
 /* MEASURE_R with a constant voltage TA (or one without measurement) */

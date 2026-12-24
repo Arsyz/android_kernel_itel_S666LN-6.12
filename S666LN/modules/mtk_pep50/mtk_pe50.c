@@ -3052,10 +3052,9 @@ retry:
 }
 
 /*
- * RS4: two RFC ramps starting below 4.2 V lost switching just after
- * 1.79-1.83 A input. Use the lowest single-pump DT tier for these
- * sessions pending fault characterization. Use pre-charge voltage:
- * loaded VBAT crossed 4.2 V during both ramps.
+ * RS4: low-start RFC runs lost switching near 1.74 A. After a stable
+ * 1.50 A run, test five more 30 mA RFC steps. Keep the cap for the
+ * whole session: loaded VBAT can cross 4.2 V during the ramp.
  */
 static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
 {
@@ -3067,7 +3066,7 @@ static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
 	    data->zcv >= desc->idvchg_ss_step2_vbat)
 		return limit;
 
-	return min(limit, desc->ita_level[PE50_RCABLE_BAD3]);
+	return min(limit, 1650U);
 }
 
 /* MEASURE_R with a constant voltage TA (or one without measurement) */
@@ -3075,6 +3074,7 @@ static int pe50_algo_measure_r_with_ta_cv(struct pe50_algo_info *info, bool *err
 {
 	struct pe50_algo_data *data = info->data;
 	struct pe50_algo_desc *desc = info->desc;
+	u32 ramp_limit;
 	u32 rcable_retry_level = (data->is_dvchg_exist[PE50_DVCHG_SLAVE] &&
 				  !data->tried_dual_dvchg) ?
 				 desc->rcable_level_dual[0] : desc->rcable_level[0];
@@ -3102,9 +3102,10 @@ select_ita:
 		PE50_ERR("select dvchg ita lmt fail(%d)\n", ret);
 		return ret;
 	}
-	if (pe50_rfc_ramp_limit(info, data->ita_lmt) < data->ita_lmt)
-		PE50_ERR("RFC ramp derated: zcv=%u mV input tier=%u mA\n",
-			 data->zcv, desc->ita_level[PE50_RCABLE_BAD3]);
+	ramp_limit = pe50_rfc_ramp_limit(info, data->ita_lmt);
+	if (ramp_limit < data->ita_lmt)
+		PE50_ERR("RFC ramp derated: zcv=%u mV input limit=%u mA cap=%u mA\n",
+			 data->zcv, data->ita_lmt, ramp_limit);
 	data->err_retry_cnt = 0;
 	data->state = PE50_ALGO_SS_DVCHG;
 	return 0;

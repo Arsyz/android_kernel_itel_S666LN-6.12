@@ -2095,11 +2095,14 @@ static int sc8548_enable_chg(struct charger_device *chg_dev, bool en)
 	/*
 	 * Switching can also stop without VBUS_ERRORHI or an IRQ. Exclude
 	 * startup samples and snapshot loss before the fault reads update REG_06.
+	 * CHG_EN already clear before our own disable means the chip shut itself
+	 * down, even if the last REG_06 sample still showed switching.
 	 * After disabling the converter, drain latched faults through the
 	 * normal notification path before closing the diagnostic window.
 	 */
 	if (!en && !ret && READ_ONCE(sc->pump_active) &&
 	    (READ_ONCE(sc->pump_off_streak) == 2 ||
+	     (sc->before_disable >= 0 && !(sc->before_disable & SC8548_CHG_EN_MASK)) ||
 	     (READ_ONCE(sc->pump_status) & (SC8548_VBUS_ERRORHI_STAT_MASK |
 	      SC8548_CP_SWITCHING_STAT_MASK)) == SC8548_VBUS_ERRORHI_STAT_MASK)) {
 		sc8548_check_fault_status(sc);

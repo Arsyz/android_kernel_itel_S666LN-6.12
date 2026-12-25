@@ -69,12 +69,15 @@ static int log_level = 1;
 module_param(log_level, int, 0644);
 MODULE_PARM_DESC(log_level, "pe50 log level");
 
-/* RS4: 1650 mA is the highest input current validated on the single pump. */
+/*
+ * RS4: 3000 mA is the highest input current tested on the single pump (26.7 W
+ * into the battery). 4000 mA is the DT limit, open for testing.
+ */
 #define PE50_RFC_INPUT_MIN_MA	1000U
-#define PE50_RFC_INPUT_MAX_MA	3000U
-static unsigned int rfc_input_limit_ma = 1650;
+#define PE50_RFC_INPUT_MAX_MA	4000U
+static unsigned int rfc_input_limit_ma = 3000;
 module_param(rfc_input_limit_ma, uint, 0644);
-MODULE_PARM_DESC(rfc_input_limit_ma, "single-pump RFC input limit in mA (1000-3000)");
+MODULE_PARM_DESC(rfc_input_limit_ma, "single-pump RFC input limit in mA (1000-4000)");
 
 static bool pe50_lcd_on;
 static bool lcd_on_state;
@@ -3062,13 +3065,15 @@ retry:
 }
 
 /*
- * RS4: the pump turned itself off near 1.7 A input at two different battery
- * voltages, so cap every single-pump RFC session. The limit is adjustable
- * at runtime to find the cause. It never raises another limit.
+ * RS4: cap every single-pump RFC session, adjustable at runtime. The DT takes
+ * its thermal steps from 4000 mA, too little to hold the battery below the
+ * 45 degree stop, so step down on a warm battery as well. The battery cooled
+ * from 43 to 39 degrees at 1650 mA. This never raises another limit.
  */
 static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
 {
 	struct pe50_algo_data *data = info->data;
+	int tbat = 0;
 	u32 cap;
 
 	if (data->algo_num != PE50_ALGO_NUM_RFC ||
@@ -3077,6 +3082,12 @@ static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
 
 	cap = clamp(READ_ONCE(rfc_input_limit_ma), PE50_RFC_INPUT_MIN_MA,
 		    PE50_RFC_INPUT_MAX_MA);
+	if (pe50_hal_get_adc(info->alg, DVCHG1, PE50_ADCCHAN_TBAT, &tbat) < 0 || tbat >= 44)
+		cap = min(cap, 1650U);
+	else if (tbat >= 43)
+		cap = min(cap, 2000U);
+	else if (tbat >= 42)
+		cap = min(cap, 2500U);
 	return min(limit, cap);
 }
 
@@ -4472,6 +4483,31 @@ static void pe50_parse_ffc(struct device_node *np, struct pe50_ffc_set *set, con
 	}
 }
 
+/*
+ * The RS4 DT has 17 thermal levels: very cold to cool, nine normal ones, then
+ * warm, very warm, hot and very hot. Reading only the first nine put the "very
+ * hot" level at 25 degrees with no limit, which skipped every thermal check.
+ */
+#define PE50_DT_THERMAL_LEVELS	17
+
+static void pe50_parse_levels(struct device_node *np, const char *name, u32 *out)
+{
+	u32 v[PE50_DT_THERMAL_LEVELS];
+	int i;
+
+	if (of_property_count_u32_elems(np, name) != PE50_DT_THERMAL_LEVELS ||
+	    of_property_read_u32_array(np, name, v, PE50_DT_THERMAL_LEVELS)) {
+		of_property_read_variable_u32_array(np, name, out, PE50_THERMAL_MAX, 0);
+		return;
+	}
+	for (i = 0; i < PE50_THERMAL_MAX; i++)
+		out[i] = v[i <= PE50_THERMAL_NORMAL ? i :
+			   i + PE50_DT_THERMAL_LEVELS - PE50_THERMAL_MAX];
+	pr_info("%s: %s warm %d, very warm %d, hot %d, max %d\n", __func__, name,
+		(int)out[PE50_THERMAL_WARM], (int)out[PE50_THERMAL_VERY_WARM],
+		(int)out[PE50_THERMAL_HOT], (int)out[PE50_THERMAL_VERY_HOT]);
+}
+
 static int pe50_parse_dt(struct pe50_algo_info *info)
 {
 	struct pe50_algo_desc *desc = info->desc;
@@ -4504,10 +4540,15 @@ static int pe50_parse_dt(struct pe50_algo_info *info)
 	of_property_read_variable_u32_array(np, "rcable_level", desc->rcable_level, 4, 0);
 	of_property_read_variable_u32_array(np, "ita_level_dual", desc->ita_level_dual, 4, 0);
 	of_property_read_variable_u32_array(np, "rcable_level_dual", desc->rcable_level_dual, 4, 0);
-	for (i = 0; i < ARRAY_SIZE(pe50_dtprops_arr); i++)
-		of_property_read_variable_u32_array(np, pe50_dtprops_arr[i].name,
-						    (u32 *)((void *)desc + pe50_dtprops_arr[i].off),
-						    pe50_dtprops_arr[i].cnt, 0);
+	for (i = 0; i < ARRAY_SIZE(pe50_dtprops_arr); i++) {
+		u32 *out = (u32 *)((void *)desc + pe50_dtprops_arr[i].off);
+
+		if (pe50_dtprops_arr[i].cnt == PE50_THERMAL_MAX)
+			pe50_parse_levels(np, pe50_dtprops_arr[i].name, out);
+		else
+			of_property_read_variable_u32_array(np, pe50_dtprops_arr[i].name, out,
+							    pe50_dtprops_arr[i].cnt, 0);
+	}
 
 	/* the swchg is used only with both its input and charging current set */
 	if (!desc->swchg_aicr || !desc->swchg_ichg)

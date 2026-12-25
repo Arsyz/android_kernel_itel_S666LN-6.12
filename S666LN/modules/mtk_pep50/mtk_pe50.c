@@ -70,14 +70,24 @@ module_param(log_level, int, 0644);
 MODULE_PARM_DESC(log_level, "pe50 log level");
 
 /*
- * RS4: 3000 mA is the highest input current tested on the single pump (26.7 W
- * into the battery). 4000 mA is the DT limit, open for testing.
+ * RS4: 3200 mA is the DT limit above 4.2 V and the highest input current tested
+ * on the single pump (26.8 W into the battery). The DT allows 4000 mA below
+ * 4.2 V, open for testing.
  */
 #define PE50_RFC_INPUT_MIN_MA	1000U
 #define PE50_RFC_INPUT_MAX_MA	4000U
-static unsigned int rfc_input_limit_ma = 3000;
+static unsigned int rfc_input_limit_ma = 3200;
 module_param(rfc_input_limit_ma, uint, 0644);
 MODULE_PARM_DESC(rfc_input_limit_ma, "single-pump RFC input limit in mA (1000-4000)");
+
+/* Single-pump RFC: larger voltage steps while far below the current limit */
+#define PE50_RFC_INIT_STEPS	3U
+#define PE50_RFC_SS_STEPS	2U
+#define PE50_RFC_SS_MARGIN_MA	400U
+#define PE50_RFC_SS_MARGIN_MV	100U
+static bool rfc_fast_ramp = true;
+module_param(rfc_fast_ramp, bool, 0644);
+MODULE_PARM_DESC(rfc_fast_ramp, "use larger voltage steps when starting single-pump RFC");
 
 static bool pe50_lcd_on;
 static bool lcd_on_state;
@@ -775,6 +785,12 @@ static int pe50_check_rfc_pump(struct pe50_algo_data *data, u32 vta)
 	return ret;
 }
 
+static bool pe50_rfc_fast_ramp(struct pe50_algo_data *data)
+{
+	return READ_ONCE(rfc_fast_ramp) && data->algo_num == PE50_ALGO_NUM_RFC &&
+	       !data->is_dvchg_exist[PE50_DVCHG_SLAVE];
+}
+
 static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 {
 	struct pe50_algo_desc *desc = info->desc;
@@ -782,6 +798,7 @@ static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 	struct pe50_ta_auth_data *auth = &data->ta_auth_data;
 	struct pe50_stop_info sinfo = { .hardreset = false, .reset_ta = true };
 	u32 vbus = 0, ita_meas = 0, prev_ita_meas = 0, pwr_lmt, diff, vta_lmt, ita_chk;
+	u32 ss_step = auth->vta_step * (pe50_rfc_fast_ramp(data) ? PE50_RFC_SS_STEPS : 1);
 	int vbat = 0, ret;
 
 	if (data->vta_setting == vta && data->ita_setting == ita)
@@ -874,7 +891,7 @@ static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 			PE50_ERR("set ta cap fail(%d)\n", ret);
 			return ret;
 		}
-		if (auth->vta_step < diff || data->state != PE50_ALGO_SS_DVCHG)
+		if (ss_step < diff || data->state != PE50_ALGO_SS_DVCHG)
 			msleep(desc->ta_blanking);
 
 		if (!auth->support_meas_cap) {
@@ -2542,7 +2559,7 @@ static int pe50_algo_init_with_ta_cv(struct pe50_algo_info *info, bool *err)
 	struct pe50_hal *hal = info->alg->driver_hal_data;
 	u64 vta_sum = 0, vbus_sum = 0, ita_sum = 0, vbat_sum = 0;
 	int vbus = 0, vout = 0, vbat = 0, cnt, ret;
-	u32 vta, vta_avg, vbus_avg, ita_avg;
+	u32 vta, vta_avg, vbus_avg, ita_avg, steps;
 	bool lowerr, wl = pe50_is_wireless_ta(data);
 
 	PE50_DBG("++\n");
@@ -2727,7 +2744,8 @@ calibrated:
 	}
 
 	/* up to 21 voltage steps until the dvchg takes more than 800mA */
-	for (cnt = 0; cnt < 21 && !wl; cnt++) {
+	steps = pe50_rfc_fast_ramp(data) ? PE50_RFC_INIT_STEPS : 1;
+	for (cnt = 0; cnt < 21 && !wl; cnt += steps) {
 		if (data->ai_disable == 1) {
 			PE50_ERR("aicharger disable pe50\n");
 			return -EINVAL;
@@ -2741,7 +2759,7 @@ calibrated:
 			  data->ita_measure, data->vta_measure, cnt);
 		if (data->ita_measure > 800)
 			break;
-		ret = pe50_set_ta_cap_cv(info, data->vta_setting + auth->vta_step,
+		ret = pe50_set_ta_cap_cv(info, data->vta_setting + auth->vta_step * steps,
 					 data->idvchg_ss_init);
 		if (ret < 0) {
 			PE50_ERR("set ta cap fail(%d)\n", ret);
@@ -3422,8 +3440,13 @@ repeat:
 			}
 		}
 	} else {
-		vta = min(vta + (wl ? auth->vta_step << 2 : auth->vta_step),
-			  (u32)auth->vcap_max);
+		u32 step = wl ? auth->vta_step << 2 : auth->vta_step;
+
+		if (pe50_rfc_fast_ramp(data) &&
+		    data->ita_measure + PE50_RFC_SS_MARGIN_MA < lmt &&
+		    (u32)vbat + PE50_RFC_SS_MARGIN_MV < data->vbat_cv)
+			step *= PE50_RFC_SS_STEPS;
+		vta = min(vta + step, (u32)auth->vcap_max);
 		ita = lmt;
 	}
 	ret = pe50_set_ta_cap_cv(info, vta, pe50_rfc_ramp_limit(info, ita));

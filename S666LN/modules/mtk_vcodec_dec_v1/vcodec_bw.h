@@ -1,0 +1,1 @@
+../mtk_vcodec_common/vcodec_bw.h

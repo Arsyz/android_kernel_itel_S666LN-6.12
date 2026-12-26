@@ -1,0 +1,1 @@
+../mtk_vcodec_common/venc_drv_if.h

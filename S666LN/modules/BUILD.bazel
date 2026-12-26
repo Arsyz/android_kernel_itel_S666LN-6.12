@@ -2904,7 +2904,10 @@ ddk_module(
         "GC08A8_MIPI_RAW",
     ],
     copts = _S666LN_COPTS,
-    deps = [":S666LN_headers"],
+    deps = [
+        ":S666LN_headers",
+        ":snd_soc_fs1599",
+    ],
 )
 
 

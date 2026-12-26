@@ -31,6 +31,7 @@ struct fs1599 {
 	u16 supported;
 	int reset;
 	bool shared_dwl;
+	bool camera_avdd;
 	bool resume_after_dwl;
 	bool running;
 };
@@ -41,6 +42,45 @@ static struct fs1599 *amps[2];
 static int dwl_gpio = -1;
 static unsigned int scene;
 static bool powered, stopped;
+
+/* amps[0] shares its enable GPIO with the analog supply of the main camera. */
+static DEFINE_MUTEX(avdd_lock);
+static int avdd_gpio = -1;
+static bool avdd_amp, avdd_camera;
+
+static void fs_set_reset(struct fs1599 *amp, bool on)
+{
+	if (!amp->camera_avdd) {
+		gpio_set_value_cansleep(amp->reset, on);
+		return;
+	}
+	mutex_lock(&avdd_lock);
+	avdd_amp = on;
+	gpio_set_value_cansleep(amp->reset, on || avdd_camera);
+	mutex_unlock(&avdd_lock);
+}
+
+/*
+ * The camera calls this around its own pinctrl change. False means that the
+ * speaker still needs the line, so the camera must not pull it low. The
+ * speaker does that when it stops. Raise the GPIO here as well, because
+ * pinctrl skips a state that it believes is already selected.
+ */
+bool rs4_fs1599_camera_avdd_begin(bool on)
+{
+	mutex_lock(&avdd_lock);
+	avdd_camera = on;
+	if (on && avdd_gpio >= 0)
+		gpio_set_value_cansleep(avdd_gpio, 1);
+	return on || !avdd_amp;
+}
+EXPORT_SYMBOL_GPL(rs4_fs1599_camera_avdd_begin);
+
+void rs4_fs1599_camera_avdd_end(void)
+{
+	mutex_unlock(&avdd_lock);
+}
+EXPORT_SYMBOL_GPL(rs4_fs1599_camera_avdd_end);
 
 /* Each device has a directory relative to its first index entry.
  * Table 2: count + {register, bitfield, value}; table 3 adds a scene mask.
@@ -176,7 +216,7 @@ static int fs_claim_reset(struct fs1599 *amp)
 
 static void fs_release_reset(struct fs1599 *amp)
 {
-	gpio_set_value_cansleep(amp->reset, 0);
+	fs_set_reset(amp, false);
 	if (amp->shared_dwl)
 		gpio_free(amp->reset);
 }
@@ -198,7 +238,7 @@ static int fs_identify(struct fs1599 *amp)
 	unsigned int id, i;
 	int ret;
 
-	gpio_set_value_cansleep(amp->reset, 1);
+	fs_set_reset(amp, true);
 	for (i = 0; i < 3; i++) {
 		msleep(5);
 		ret = regmap_read(amp->map, 0x01, &id);
@@ -489,7 +529,15 @@ static int fs_probe(struct i2c_client *client)
 		if (ret)
 			return dev_err_probe(dev, ret, "shared PA enable GPIO\n");
 	} else {
-		ret = devm_gpio_request_one(dev, amp->reset, GPIOF_OUT_INIT_LOW, dev_name(dev));
+		amp->camera_avdd = !index;
+		mutex_lock(&avdd_lock);
+		ret = devm_gpio_request_one(dev, amp->reset,
+					    amp->camera_avdd && avdd_camera ?
+					    GPIOF_OUT_INIT_HIGH : GPIOF_OUT_INIT_LOW,
+					    dev_name(dev));
+		if (!ret && amp->camera_avdd)
+			avdd_gpio = amp->reset;
+		mutex_unlock(&avdd_lock);
 		if (ret)
 			return dev_err_probe(dev, ret, "PA enable GPIO\n");
 		usleep_range(2000, 2500);

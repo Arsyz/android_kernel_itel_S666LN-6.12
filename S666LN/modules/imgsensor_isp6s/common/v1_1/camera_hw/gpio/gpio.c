@@ -7,6 +7,7 @@
 #include "platform_common.h"
 
 #include <linux/pinctrl/consumer.h>
+#include <rs4_fs1599.h>
 struct GPIO_PINCTRL gpio_pinctrl_list_cam[
 			GPIO_CTRL_STATE_MAX_NUM_CAM] = {
 	/* Main */
@@ -130,6 +131,7 @@ static enum IMGSENSOR_RETURN gpio_set(
 	enum   GPIO_STATE      gpio_state;
 	unsigned int pin_index = 0;
 	unsigned int sensor_idx_uint = 0;
+	bool shared_avdd;
 	/* PK_DBG("%s :debug pinctrl ENABLE, PinIdx %d, Val %d\n",
 	 *	__func__, pin, pin_state);
 	 */
@@ -161,7 +163,14 @@ static enum IMGSENSOR_RETURN gpio_set(
 	mutex_lock(pgpio->pgpio_mutex);
 
 	if (ppinctrl_state != NULL && !IS_ERR(ppinctrl_state)) {
-		pinctrl_select_state(pgpio->ppinctrl, ppinctrl_state);
+		/* The first speaker amplifier uses the same GPIO. */
+		shared_avdd = sensor_idx == IMGSENSOR_SENSOR_IDX_MAIN &&
+			      pin == IMGSENSOR_HW_PIN_AVDD;
+		if (!shared_avdd ||
+		    rs4_fs1599_camera_avdd_begin(gpio_state == GPIO_STATE_H))
+			pinctrl_select_state(pgpio->ppinctrl, ppinctrl_state);
+		if (shared_avdd)
+			rs4_fs1599_camera_avdd_end();
 		pr_debug("X6837-CAM-PWR: gpio_set OK sensor_idx=%d pin=%d state=%d\n",
 			sensor_idx_uint, pin, pin_state);
 	} else {

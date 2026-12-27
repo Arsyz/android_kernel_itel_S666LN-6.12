@@ -174,3 +174,10 @@ CONFIG_UNIX=y
 # NOTE: do NOT change PAGE_OWNER / KFENCE_* here. rfkill.ko etc. come from the GKI base (kernel_aarch64, PAGE_OWNER=y,
 # KFENCE_DEFERRABLE=n); a differing value changes exported-symbol CRCs (rfkill_alloc 0x61bef569 vs 0x1d8e0cbe) and first-stage init
 # panics with "cfg80211: disagrees about version of symbol rfkill_alloc". Use kernel cmdline (kfence.deferrable=1) instead.
+
+# /dev/ashmem without Rust, system_server does not start without it
+CONFIG_ASHMEM_C=y
+
+# not in the configuration tested on the phone
+# CONFIG_SCHED_CLASS_EXT is not set
+# CONFIG_DEBUG_INFO_BTF_MODULES is not set

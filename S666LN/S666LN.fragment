@@ -183,6 +183,10 @@ CONFIG_ASHMEM_C=y
 CONFIG_SCHED_CLASS_EXT=y
 CONFIG_DEBUG_INFO_BTF_MODULES=y
 
+# GKI turns this on through CONFIG_RUST. Without it the CFI type of module_init()
+# differs and loading a KernelSU module stops the boot.
+CONFIG_CFI_ICALL_NORMALIZE_INTEGERS=y
+
 # KernelSU reads the KMI from the android17 part of the name
 CONFIG_LOCALVERSION="-android17-Areshim"
 # CONFIG_LOCALVERSION_AUTO is not set

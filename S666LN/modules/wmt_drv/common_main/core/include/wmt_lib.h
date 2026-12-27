@@ -456,6 +456,7 @@ extern UINT32 wmt_lib_get_drv_status(UINT32 type);
 extern INT32 wmt_lib_tm_temp_query(VOID);
 extern INT32 wmt_lib_trigger_reset(VOID);
 extern INT32 wmt_lib_trigger_assert(ENUM_WMTDRV_TYPE_T type, UINT32 reason);
+extern INT32 wmt_lib_trigger_assert_for_plat(UINT32 type, UINT32 reason);
 extern INT32 wmt_lib_trigger_assert_keyword(ENUM_WMTDRV_TYPE_T type, UINT32 reason, PUINT8 keyword);
 extern VOID wmt_lib_trigger_assert_keyword_delay(ENUM_WMTDRV_TYPE_T type, UINT32 reason, PUINT8 keyword);
 extern INT32 wmt_lib_wifi_fem_cfg_report(PVOID pvInfoBuf);

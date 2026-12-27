@@ -37,11 +37,14 @@ struct task_turbo_t {
 	atomic_t inherit_types;
 };
 
+/* Private to kernel/futex/futex.h, keep in sync with it. */
 struct futex_q {
 	struct plist_node list;
 
 	struct task_struct *task;
 	spinlock_t *lock_ptr;
+	void *wake;
+	void *wake_data;
 	union futex_key key;
 	struct futex_pi_state *pi_state;
 	struct rt_mutex_waiter *rt_waiter;

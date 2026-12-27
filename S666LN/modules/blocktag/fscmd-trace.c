@@ -351,19 +351,26 @@ static void f2fs_dump_log(struct fscmd_s *fscmd_log, char **buff, unsigned long 
 	}
 }
 
+/* Same values as enum f2fs_cp_phase in fs/f2fs/f2fs.h. */
+enum {
+	FSCMD_CP_START_BLOCK_OPS,
+	FSCMD_CP_FINISH_BLOCK_OPS,
+	FSCMD_CP_FINISH_CHECKPOINT,
+};
+
 void fscmd_trace_f2fs_write_checkpoint(void *data,
-	struct super_block *sb, int reason, char *msg)
+	struct super_block *sb, int reason, u16 phase)
 {
 	struct fscmd_log_s syscall;
 
 	syscall.syscall_nr = F2FS_TBLID_CK;
 	syscall.time = sched_clock();
 	syscall.pid = current->pid;
-	if (!strncmp(msg, "start block_ops", 10*sizeof(char)))
+	if (phase == FSCMD_CP_START_BLOCK_OPS)
 		syscall.type = CP_TPYE_START_BLOCK; // for different ckpt step
-	else if (!strncmp(msg, "finish block_ops", 10*sizeof(char)))
+	else if (phase == FSCMD_CP_FINISH_BLOCK_OPS)
 		syscall.type = CP_TPYE_FINISH_BLOCK; // for different ckpt step
-	else if (!strncmp(msg, "finish checkpoint", 10*sizeof(char)))
+	else if (phase == FSCMD_CP_FINISH_CHECKPOINT)
 		syscall.type = CP_TPYE_FINISH_CKPT; // for different ckpt step
 	else
 		syscall.type = CP_TPYE_UNKNOWN;
@@ -373,7 +380,8 @@ void fscmd_trace_f2fs_write_checkpoint(void *data,
 }
 
 void fscmd_trace_f2fs_gc_begin(void *data,
-		struct super_block *sb, bool sync, bool background,
+		struct super_block *sb, int gc_type, bool no_bg_gc,
+		unsigned int nr_free_secs,
 		long long dirty_nodes, long long dirty_dents,
 		long long dirty_imeta, unsigned int free_sec,
 		unsigned int free_seg, int reserved_seg,

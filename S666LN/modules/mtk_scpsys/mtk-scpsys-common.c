@@ -1360,6 +1360,11 @@ int mtk_register_power_domains(struct platform_device *pdev,
 			on = WARN_ON(genpd->power_off(genpd) < 0);
 			dev_notice(&pdev->dev, "disable not reset power_domain:%s, on:%d\n",
 				genpd->name, on);
+			/*
+			 * Every domain is powered on here. Do not let 6.18 hold the unused
+			 * ones on until ->sync_state(): some DT consumers never probe.
+			 */
+			genpd->flags |= GENPD_FLAG_NO_STAY_ON | GENPD_FLAG_NO_SYNC_STATE;
 			pm_genpd_init(genpd, NULL, !on);
 		}
 	}
@@ -1376,6 +1381,11 @@ int mtk_register_power_domains(struct platform_device *pdev,
 			on = false;
 		} else
 			on = !WARN_ON(genpd->power_on(genpd) < 0);
+		/*
+		 * Every domain is powered on here. Do not let 6.18 hold the unused
+		 * ones on until ->sync_state(): some DT consumers never probe.
+		 */
+		genpd->flags |= GENPD_FLAG_NO_STAY_ON | GENPD_FLAG_NO_SYNC_STATE;
 		pm_genpd_init(genpd, NULL, !on);
 	}
 

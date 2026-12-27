@@ -11,7 +11,7 @@
 #include <dt-bindings/pinctrl/mt65xx.h>
 #include <linux/gpio.h>
 #include <linux/gpio/consumer.h>
-#include "gpiolib.h"
+#include <linux/gpio/driver.h>
 #include <linux/delay.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
@@ -36,9 +36,9 @@ static void mtk_gpio_find_mtk_pinctrl_dev(void)
 		gdesc = gpio_to_desc(pin);
 		if (gdesc
 		 && !strncmp(pinctrl_paris_modname,
-				gdesc->gdev->chip->label,
+				gpiod_to_chip(gdesc)->label,
 				strlen(pinctrl_paris_modname))) {
-			hw = gpiochip_get_data(gdesc->gdev->chip);
+			hw = gpiochip_get_data(gpiod_to_chip(gdesc));
 			if (!strcmp(hw->dev->parent->kobj.name, "soc") ||
 			    !strcmp(hw->dev->parent->kobj.name, "platform")) {
 				if (hw->soc->bias_get_combo &&
@@ -54,7 +54,7 @@ static void mtk_gpio_find_mtk_pinctrl_dev(void)
 		 */
 		if (!gdesc)
 			break;
-		pin = gdesc->gdev->base + gdesc->gdev->ngpio;
+		pin = gpiod_to_chip(gdesc)->base + gpiod_to_chip(gdesc)->ngpio;
 	} while (1);
 
 	pr_notice("[pinctrl]cannot find %s gpiochip\n", pinctrl_paris_modname);
@@ -519,9 +519,9 @@ static int mtk_gpio_init_procfs(void)
 			break;
 
 		if (!strncmp(pinctrl_paris_modname,
-				gdesc->gdev->chip->label,
+				gpiod_to_chip(gdesc)->label,
 				strlen(pinctrl_paris_modname))) {
-			hw = gpiochip_get_data(gdesc->gdev->chip);
+			hw = gpiochip_get_data(gpiod_to_chip(gdesc));
 			if (!hw || !hw->soc || !hw->dev) {
 				pr_notice("invalid gpio chip\n");
 				return -EINVAL;
@@ -549,7 +549,7 @@ static int mtk_gpio_init_procfs(void)
 
 		}
 
-		pin = gdesc->gdev->base + gdesc->gdev->ngpio;
+		pin = gpiod_to_chip(gdesc)->base + gpiod_to_chip(gdesc)->ngpio;
 	} while (1);
 
 	return 0;

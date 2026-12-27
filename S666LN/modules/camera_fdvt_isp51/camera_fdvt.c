@@ -4314,14 +4314,12 @@ static signed int FDVT_probe(struct platform_device *pDev)
 	node = of_parse_phandle(FDVT_dev->dev->of_node, "mediatek,larb", 0);
 	if (!node && nr_fdvt_devs == 1)
 		return -EINVAL;
-	pdev = of_find_device_by_node(node);
-	if (WARN_ON(!pdev) && nr_fdvt_devs == 1) {
-		of_node_put(node);
-		return -EINVAL;
-	}
-
+	/* the fake IOMMU node has no larb of its own */
+	pdev = node ? of_find_device_by_node(node) : NULL;
 	of_node_put(node);
-	FDVT_dev->larb = &pdev->dev;
+	if (!pdev && nr_fdvt_devs == 1)
+		return -EINVAL;
+	FDVT_dev->larb = pdev ? &pdev->dev : NULL;
 
 #if IS_ENABLED(CONFIG_MTK_IOMMU_PGTABLE_EXT) && \
 	(CONFIG_MTK_IOMMU_PGTABLE_EXT > 32)

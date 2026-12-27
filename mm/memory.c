@@ -408,13 +408,38 @@ void free_pgtables(struct mmu_gather *tlb, struct ma_state *mas,
 			vma_start_write(vma);
 		unlink_anon_vmas(vma);
 
+		if (unlikely(vma_is_ptshare_client(vma))) {
+			/*
+			 * Clear shared PMDs and flush this client's TLB before
+			 * unlinking from i_mmap so concurrent shadow-MM zaps
+			 * or reclaim cannot miss this client while another
+			 * thread still holds stale entries. Flush any prior
+			 * VMA batch first so tlb_update_vma_flags() sees an
+			 * empty batch and ranges do not merge across gaps.
+			 * Skip flushes on fullmm teardown because no user
+			 * threads remain.
+			 */
+			if (!tlb->fullmm) {
+				tlb_flush_mmu_tlbonly(tlb);
+				tlb_update_vma_flags(tlb, vma);
+			}
+			free_pgd_range(tlb, addr, vma->vm_end,
+				       floor, next ? next->vm_start : ceiling);
+			if (!tlb->fullmm)
+				tlb_flush_mmu_tlbonly(tlb);
+			unlink_file_vma(vma);
+			vma = next;
+			continue;
+		}
+
 		unlink_file_vma_batch_init(&vb);
 		unlink_file_vma_batch_add(&vb, vma);
 
 		/*
 		 * Optimization: gather nearby vmas into one call down
 		 */
-		while (next && next->vm_start <= vma->vm_end + PMD_SIZE) {
+		while (next && next->vm_start <= vma->vm_end + PMD_SIZE &&
+		       !vma_is_ptshare_client(next)) {
 			vma = next;
 			next = mas_find(mas, ceiling - 1);
 			if (unlikely(xa_is_zero(next)))
@@ -1666,7 +1691,7 @@ static __always_inline void zap_present_folio_ptes(struct mmu_gather *tlb,
 		ptent = get_and_clear_full_ptes(mm, addr, pte, nr, tlb->fullmm);
 		if (pte_dirty(ptent)) {
 			folio_mark_dirty(folio);
-			if (tlb_delay_rmap(tlb)) {
+			if (tlb_can_delay_rmap()) {
 				delay_rmap = true;
 				*force_flush = true;
 			}
@@ -1885,7 +1910,8 @@ retry:
 	if (!pte)
 		return addr;
 
-	flush_tlb_batched_pending(mm);
+	if (!ptshare_flush_tlb_batched_pending(vma))
+		flush_tlb_batched_pending(mm);
 	arch_enter_lazy_mmu_mode();
 	do {
 		bool any_skipped = false;
@@ -3788,8 +3814,11 @@ static vm_fault_t wp_page_copy(struct vm_fault *vmf)
 		entry = folio_mk_pte(new_folio, vma->vm_page_prot);
 		entry = pte_sw_mkyoung(entry);
 		if (unlikely(unshare)) {
+			entry = pte_mkdirty(entry);
 			if (pte_soft_dirty(vmf->orig_pte))
 				entry = pte_mksoft_dirty(entry);
+			else
+				entry = pte_clear_soft_dirty(entry);
 			if (pte_uffd_wp(vmf->orig_pte))
 				entry = pte_mkuffd_wp(entry);
 		} else {
@@ -5554,6 +5583,12 @@ void set_pte_range(struct vm_fault *vmf, struct folio *folio,
 	/* copy-on-write page */
 	if (write && !(vma->vm_flags & VM_SHARED)) {
 		VM_BUG_ON_FOLIO(nr != 1, folio);
+		/*
+		 * Concurrent zapping might have dropped the PTL but not flushed
+		 * the TLB yet. Flush before installing a new folio.
+		 */
+		if (mm_tlb_flush_pending(vma->vm_mm))
+			flush_tlb_page(vma, addr);
 		folio_add_new_anon_rmap(folio, vma, addr, RMAP_EXCLUSIVE);
 		folio_add_lru_vma(folio, vma);
 	} else {

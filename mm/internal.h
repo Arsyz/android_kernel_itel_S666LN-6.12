@@ -444,6 +444,7 @@ void folio_rotate_reclaimable(struct folio *folio);
 bool __folio_end_writeback(struct folio *folio);
 void deactivate_file_folio(struct folio *folio);
 void folio_activate(struct folio *folio);
+bool madvise_free_try_prepare_folio(struct folio *folio, int nr_mappings);
 
 void free_pgtables(struct mmu_gather *tlb, struct ma_state *mas,
 		   struct vm_area_struct *start_vma, unsigned long floor,
@@ -1384,14 +1385,31 @@ struct tlbflush_unmap_batch;
 extern struct workqueue_struct *mm_percpu_wq;
 
 #ifdef CONFIG_ARCH_WANT_BATCHED_UNMAP_TLB_FLUSH
+/*
+ * Bits 0-14 of mm->tlb_flush_batched record pending generations.
+ * Bits 16-30 of mm->tlb_flush_batched bit record flushed generations.
+ */
+#define TLB_FLUSH_BATCH_FLUSHED_SHIFT	16
+#define TLB_FLUSH_BATCH_PENDING_MASK			\
+	((1 << (TLB_FLUSH_BATCH_FLUSHED_SHIFT - 1)) - 1)
+#define TLB_FLUSH_BATCH_PENDING_LARGE			\
+	(TLB_FLUSH_BATCH_PENDING_MASK / 2)
+
 void try_to_unmap_flush(void);
 void try_to_unmap_flush_dirty(void);
+void set_tlb_ubc_flush_pending(struct mm_struct *mm, pte_t pteval,
+			       unsigned long start, unsigned long end);
 void flush_tlb_batched_pending(struct mm_struct *mm);
 #else
 static inline void try_to_unmap_flush(void)
 {
 }
 static inline void try_to_unmap_flush_dirty(void)
+{
+}
+static inline void set_tlb_ubc_flush_pending(struct mm_struct *mm, pte_t pteval,
+					     unsigned long start,
+					     unsigned long end)
 {
 }
 static inline void flush_tlb_batched_pending(struct mm_struct *mm)
@@ -1736,5 +1754,8 @@ static inline void mod_lruvec_state_memcg_only(struct lruvec *lruvec,
 {
 }
 #endif /* CONFIG_MEMCG */
+
+/* mmap_lock.c */
+void mmdrop_async(struct mm_struct *mm);
 
 #endif	/* __MM_INTERNAL_H */

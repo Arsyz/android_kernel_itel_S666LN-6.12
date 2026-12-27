@@ -1,4 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0
+config ASHMEM_C
+	bool "Anonymous Shared Memory Subsystem (C version)"
+	depends on SHMEM && !ASHMEM
+	help
+	  The C ashmem driver from android15-6.6, for kernels built without
+	  Rust. Provides the same /dev/ashmem interface as ASHMEM.
+
 config ASHMEM
 	bool "Enable the Anonymous Shared Memory Subsystem"
 	depends on SHMEM && RUST

@@ -179,7 +179,7 @@ EXPORT_SYMBOL_GPL(mrdump_regist_hang_bt);
 
 static int num_die;
 atomic_t first_cpu = ATOMIC_INIT(-1);
-static int X6837_no_dump;
+static int X6837_no_dump = 1; /* the dump path hangs on 6.18 */
 module_param(X6837_no_dump, int, 0644);
 MODULE_PARM_DESC(X6837_no_dump, "X6837: 1 = bypass mrdump die/panic handling (plain panic, keep DRAM)");
 

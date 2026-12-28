@@ -40,13 +40,29 @@ The Kleaf distribution target is `//S666LN:S666LN_dist`. See
 [`vendor_boot.modules.load.recovery`](S666LN/vendor_boot.modules.load.recovery)
 for the recovery module list.
 
-## Status and credits
+## Status
 
 RS4 hardware validation is ongoing. The upstream X6837 test results apply to
 that device only. Keep a known-working boot slot available during testing.
 
-Based on [mmetem55's Infinix X6837 port](https://github.com/mmetem55/android_kernel_infinix_X6837)
-and the [Android Common Kernel](https://android.googlesource.com/kernel/common/).
+## Credits
+
+Thank you to the developers whose work this kernel builds on:
+
+- [vlxlxlv (raja)](https://github.com/vlxlxlv):
+  [android-kernel-common-6.12](https://github.com/vlxlxlv/android-kernel-common-6.12),
+  the 6.12.119 common kernel imported in the `android16-6.12-common` branch,
+  and [android-kernel-common-6.18](https://github.com/vlxlxlv/android-kernel-common-6.18),
+  a reference for the `android17-6.18` branch.
+- [mmetem55](https://github.com/mmetem55): the
+  [Infinix X6837 6.12 port](https://github.com/mmetem55/android_kernel_infinix_X6837),
+  which this repository is forked from.
+- [iasnezhkov (Ilia Snezhkov)](https://github.com/iasnezhkov): the
+  [iKKO MindOne kernel](https://github.com/iasnezhkov/android_kernel_ikko_mindone),
+  which the X6837 port is forked from.
+- The [Android Common Kernel](https://android.googlesource.com/kernel/common/)
+  and Linux kernel developers.
+
 The original X6837 sources remain in [`X6837/`](X6837/).
 See [COPYING](COPYING), [LICENSES/](LICENSES/) and individual source headers
 for licensing terms.

@@ -112,6 +112,101 @@ static int rs4_write(struct rs4_sensor *s, u16 reg, u16 value, bool byte)
 	return iBurstWriteReg_multi(buf, len, s->addr, len, 400);
 }
 
+/*
+ * HI5022Q modules carry per-unit crosstalk (XGC) and Quad Bayer (QBGC) gain
+ * grids in the EEPROM: a valid flag, XGC, QBGC, OPC and an 8-bit checksum.
+ * The sensor needs XGC and QBGC in its SRAM after every power up.
+ */
+#define HI_EEPROM_ADDR	0xa0
+#define HI_CAL_BASE	0x0cd5
+#define HI_XGC_SIZE	0x780
+#define HI_QBGC_SIZE	0x500
+#define HI_OPC_SIZE	0x800
+#define HI_CAL_SIZE	(1 + HI_XGC_SIZE + HI_QBGC_SIZE + HI_OPC_SIZE + 1)
+
+static u8 hi_cal[HI_CAL_SIZE];
+static bool hi_cal_valid;
+
+static bool hi_read_cal(void)
+{
+	unsigned int i, len;
+	u8 sum = 0;
+
+	if (hi_cal_valid)
+		return true;
+	for (i = 0; i < HI_CAL_SIZE; i += len) {
+		u16 reg = HI_CAL_BASE + i;
+		u8 cmd[] = { reg >> 8, reg };
+
+		len = min(HI_CAL_SIZE - i, 255U);
+		if (iReadRegI2CTiming(cmd, 2, hi_cal + i, len, HI_EEPROM_ADDR, 400)) {
+			pr_err("RS4 camera 5022: calibration read failed at %04x\n", reg);
+			return false;
+		}
+	}
+	for (i = 1; i < HI_CAL_SIZE - 1; i++)
+		sum += hi_cal[i];
+	hi_cal_valid = hi_cal[0] == 1 && sum == hi_cal[HI_CAL_SIZE - 1];
+	pr_info("RS4 camera 5022: calibration flag %u, sum %02x/%02x\n",
+		hi_cal[0], sum, hi_cal[HI_CAL_SIZE - 1]);
+	return hi_cal_valid;
+}
+
+/* The EEPROM words are little endian, the sensor takes them big endian. */
+static int hi_write_grid(struct rs4_sensor *s, u16 page, const u8 *data,
+			 unsigned int size)
+{
+	unsigned int off, len, i;
+	u8 buf[254];
+
+	if (rs4_write(s, 0xffff, page, false))
+		return -EIO;
+	for (off = 0; off < size; off += len) {
+		len = min(size - off, 252U);
+		buf[0] = off >> 8;
+		buf[1] = off;
+		for (i = 0; i < len; i += 2) {
+			buf[2 + i] = data[off + i + 1];
+			buf[3 + i] = data[off + i];
+		}
+		if (iBurstWriteReg_multi(buf, len + 2, s->addr, len + 2, 400)) {
+			rs4_write(s, 0xffff, 0, false);
+			return -EIO;
+		}
+	}
+	return rs4_write(s, 0xffff, 0, false);
+}
+
+static int hi_clear_bit(struct rs4_sensor *s, u16 reg, u8 bit)
+{
+	u8 cmd[] = { reg >> 8, reg }, value[2];
+
+	if (iReadRegI2CTiming(cmd, 2, &value[0], 1, s->addr, 400))
+		return -EIO;
+	cmd[1]++;
+	if (iReadRegI2CTiming(cmd, 2, &value[1], 1, s->addr, 400))
+		return -EIO;
+	return rs4_write(s, reg, (value[0] << 8 | value[1]) & ~BIT(bit), false);
+}
+
+/* Same order as the stock driver. The camera still works without it. */
+static void hi_apply_cal(struct rs4_sensor *s)
+{
+	const u8 *xgc = hi_cal + 1, *qbgc = xgc + HI_XGC_SIZE;
+	int ret;
+
+	if (!hi_read_cal())
+		return;
+	ret = hi_clear_bit(s, 0x0318, 4) ||
+	      hi_write_grid(s, 0x0a40, xgc, HI_XGC_SIZE / 2) ||
+	      hi_write_grid(s, 0x0b40, xgc + HI_XGC_SIZE / 2, HI_XGC_SIZE / 2) ||
+	      rs4_write(s, 0x0b32, 0xaaaa, false) ||
+	      hi_clear_bit(s, 0x0318, 3) ||
+	      hi_write_grid(s, 0x0e40, qbgc, HI_QBGC_SIZE) ||
+	      rs4_write(s, 0x0b32, 0xaaaa, false);
+	pr_info("RS4 camera 5022: calibration %s\n", ret ? "failed" : "applied");
+}
+
 static u32 rs4_open(struct rs4_sensor *s)
 {
 	unsigned int offset = 0;
@@ -135,6 +230,8 @@ static u32 rs4_open(struct rs4_sensor *s)
 	s->min_frame = s->frame = s->mode->frame;
 	s->shutter = 0;
 	s->opened = true;
+	if (s == &hi)
+		hi_apply_cal(s);
 	return ERROR_NONE;
 }
 

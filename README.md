@@ -1,3 +1,37 @@
+# itel RS4 (S666LN) - Linux 6.18
+
+Unofficial Android kernel for the **itel RS4** (MediaTek Helio G99, MT6789,
+arm64). The RS4 configuration, drivers and module lists live in
+[`S666LN/`](S666LN/).
+
+## Credits
+
+Thank you to the developers whose work this kernel builds on:
+
+- [vlxlxlv (raja)](https://github.com/vlxlxlv):
+  [android-kernel-common-6.18](https://github.com/vlxlxlv/android-kernel-common-6.18),
+  the reference for this 6.18 kernel, and
+  [android-kernel-common-6.12](https://github.com/vlxlxlv/android-kernel-common-6.12),
+  the common kernel used by our 6.12 branch.
+- [uvite64](https://github.com/uvite64): the 6.18
+  [device modules](https://github.com/uvite64/android_kernel_device_modules-6.18),
+  [vendor modules](https://github.com/uvite64/android_vendor_mediatek_kernel_modules) and
+  [S666LN manifest](https://github.com/uvite64/s666ln-kernel-manifest),
+  used as references for the MediaTek module port.
+- [mmetem55](https://github.com/mmetem55): the
+  [Infinix X6837 6.12 port](https://github.com/mmetem55/android_kernel_infinix_X6837),
+  the base of the RS4 6.12 sources carried over to this branch.
+- [iasnezhkov (Ilia Snezhkov)](https://github.com/iasnezhkov): the
+  [iKKO MindOne kernel](https://github.com/iasnezhkov/android_kernel_ikko_mindone),
+  which the X6837 port is forked from.
+- The [Android Common Kernel](https://android.googlesource.com/kernel/common/)
+  and Linux kernel developers.
+
+See [COPYING](COPYING), [LICENSES/](LICENSES/) and individual source headers
+for licensing terms. The Android Common Kernel README follows.
+
+---
+
 # How do I submit patches to Android Common Kernels
 
 1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.

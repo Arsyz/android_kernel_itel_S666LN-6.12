@@ -30,6 +30,7 @@
 #include <linux/tcp.h>
 #include <linux/ipv6.h>
 #include <net/ipv6.h>
+#include <net/addrconf.h>
 #include <net/sch_generic.h>
 #include <linux/skbuff.h>
 #include <linux/module.h>
@@ -463,6 +464,22 @@ static u16 ccmni_select_queue(struct net_device *dev, struct sk_buff *skb,
 
 static int s_call_times;
 
+/*
+ * The modem assigns the interface identifier and the RIL sets the link-local
+ * address that carries it. Keep the kernel from adding a random one, so that
+ * the global address inherits the identifier the network expects.
+ */
+static void ccmni_disable_ipv6_addr_gen(struct net_device *dev)
+{
+	struct inet6_dev *idev;
+
+	ASSERT_RTNL();
+
+	idev = __in6_dev_get(dev);
+	if (idev)
+		WRITE_ONCE(idev->cnf.addr_gen_mode, IN6_ADDR_GEN_MODE_NONE);
+}
+
 static int ccmni_open(struct net_device *dev)
 {
 	struct ccmni_instance *ccmni =
@@ -486,6 +503,8 @@ static int ccmni_open(struct net_device *dev)
 
 	if (gro_flush_timer)
 		ktime_get_real_ts64(&ccmni->flush_time);
+
+	ccmni_disable_ipv6_addr_gen(dev);
 
 	netif_carrier_on(dev);
 

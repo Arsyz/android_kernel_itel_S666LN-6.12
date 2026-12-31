@@ -676,23 +676,118 @@ static struct cfg80211_ops mtk_wlan_ops = {
 #endif
 };
 #else /* CFG_ENABLE_UNIFY_WIPHY */
+/* cfg80211 passes the wdev here since 6.18; the handlers below still use its netdev. */
+static int mtk_wdev_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr, struct key_params *params)
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_add_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr, params);
+}
+
+static int mtk_wdev_get_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr, void *cookie, void (*callback)(void *cookie, struct key_params *))
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_get_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr, cookie, callback);
+}
+
+static int mtk_wdev_del_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+		int link_id, u8 key_index, bool pairwise, const u8 *mac_addr)
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_del_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr);
+}
+
+static int mtk_wdev_set_default_mgmt_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+		int link_id, u8 key_index)
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_set_default_mgmt_key(wiphy, wdev->netdev, link_id, key_index);
+}
+
+static int mtk_wdev_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+		const u8 *mac, struct station_info *sinfo)
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_get_station(wiphy, wdev->netdev, mac, sinfo);
+}
+
+#if CFG_SUPPORT_TDLS
+static int mtk_wdev_change_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+		const u8 *mac, struct station_parameters *params)
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_change_station(wiphy, wdev->netdev, mac, params);
+}
+#endif
+
+#if CFG_SUPPORT_TDLS
+static int mtk_wdev_add_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+		const u8 *mac, struct station_parameters *params)
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_add_station(wiphy, wdev->netdev, mac, params);
+}
+#endif
+
+static int mtk_wdev_del_station(struct wiphy *wiphy, struct wireless_dev *wdev,
+		struct station_del_parameters *params)
+{
+	if (!wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_del_station(wiphy, wdev->netdev, params);
+}
+
+static int mtk_wdev_remain_on_channel(struct wiphy *wiphy, struct wireless_dev *wdev,
+		struct ieee80211_channel *chan, unsigned int duration, u64 *cookie,
+		const u8 *rx_addr)
+{
+	return mtk_cfg_remain_on_channel(wiphy, wdev, chan, duration, cookie);
+}
+
+#if (CFG_ENABLE_WIFI_DIRECT_CFG_80211 != 0)
+static int mtk_wdev_set_wiphy_params(struct wiphy *wiphy, int radio_idx, u32 changed)
+{
+	return mtk_cfg_set_wiphy_params(wiphy, changed);
+}
+
+static int mtk_wdev_set_txpower(struct wiphy *wiphy, struct wireless_dev *wdev, int radio_idx,
+		enum nl80211_tx_power_setting type, int mbm)
+{
+	return mtk_cfg_set_txpower(wiphy, wdev, type, mbm);
+}
+
+static int mtk_wdev_get_txpower(struct wiphy *wiphy, struct wireless_dev *wdev, int radio_idx,
+		unsigned int link_id, int *dbm)
+{
+	return mtk_cfg_get_txpower(wiphy, wdev, dbm);
+}
+#endif
+
 static struct cfg80211_ops mtk_cfg_ops = {
 	.add_virtual_intf = mtk_cfg_add_iface,
 	.del_virtual_intf = mtk_cfg_del_iface,
 	.change_virtual_intf = mtk_cfg_change_iface,
-	.add_key = mtk_cfg_add_key,
-	.get_key = mtk_cfg_get_key,
-	.del_key = mtk_cfg_del_key,
-	.set_default_mgmt_key = mtk_cfg_set_default_mgmt_key,
+	.add_key = mtk_wdev_add_key,
+	.get_key = mtk_wdev_get_key,
+	.del_key = mtk_wdev_del_key,
+	.set_default_mgmt_key = mtk_wdev_set_default_mgmt_key,
 	.set_default_key = mtk_cfg_set_default_key,
-	.get_station = mtk_cfg_get_station,
+	.get_station = mtk_wdev_get_station,
 #if CFG_SUPPORT_TDLS
-	.change_station = mtk_cfg_change_station,
-	.add_station = mtk_cfg_add_station,
+	.change_station = mtk_wdev_change_station,
+	.add_station = mtk_wdev_add_station,
 	.tdls_oper = mtk_cfg_tdls_oper,
 	.tdls_mgmt = mtk_cfg_tdls_mgmt,
 #endif
-	.del_station = mtk_cfg_del_station,	/* AP/P2P use this function */
+	.del_station = mtk_wdev_del_station,	/* AP/P2P use this function */
 	.scan = mtk_cfg_scan,
 	.abort_scan = mtk_cfg_abort_scan,
 #if CFG_SUPPORT_SCHED_SCAN
@@ -718,7 +813,7 @@ static struct cfg80211_ops mtk_cfg_ops = {
 	.assoc = mtk_cfg_assoc,
 
 	/* Action Frame TX/RX */
-	.remain_on_channel = mtk_cfg_remain_on_channel,
+	.remain_on_channel = mtk_wdev_remain_on_channel,
 	.cancel_remain_on_channel = mtk_cfg_cancel_remain_on_channel,
 	.mgmt_tx = mtk_cfg_mgmt_tx,
 	/* .mgmt_tx_cancel_wait        = mtk_cfg80211_mgmt_tx_cancel_wait, */
@@ -741,10 +836,10 @@ static struct cfg80211_ops mtk_cfg_ops = {
 	.start_ap = mtk_cfg_start_ap,
 	.change_beacon = mtk_cfg_change_beacon,
 	.stop_ap = mtk_cfg_stop_ap,
-	.set_wiphy_params = mtk_cfg_set_wiphy_params,
+	.set_wiphy_params = mtk_wdev_set_wiphy_params,
 	.set_bitrate_mask = mtk_cfg_set_bitrate_mask,
-	.set_tx_power = mtk_cfg_set_txpower,
-	.get_tx_power = mtk_cfg_get_txpower,
+	.set_tx_power = mtk_wdev_set_txpower,
+	.get_tx_power = mtk_wdev_get_txpower,
 #endif
 	.update_ft_ies = mtk_cfg80211_update_ft_ies,
 #ifdef CFG_SUPPORT_SNIFFER_RADIOTAP

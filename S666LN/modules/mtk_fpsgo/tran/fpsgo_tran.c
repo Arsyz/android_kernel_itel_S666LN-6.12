@@ -456,18 +456,8 @@ static void probe_android_rvh_sched_fork_init(void *data, struct task_struct *p)
 
 int fre_register_trace(void)
 {
-	int ret;
-
-	ret = register_trace_android_rvh_schedule(probe_android_rvh_schedule, NULL);
-	if (ret)
-		return ret;
-	ret = register_trace_android_vh_scheduler_tick(probe_android_vh_scheduler_tick, NULL);
-	if (ret)
-		return ret;
-	ret = register_trace_android_vh_exit_mm(probe_android_vh_exit_mm, NULL);
-	if (ret)
-		return ret;
-	return register_trace_android_rvh_sched_fork_init(probe_android_rvh_sched_fork_init, NULL);
+	/* 7.3 has no exit_mm hook, so per-task state could not be released. */
+	return -EOPNOTSUPP;
 }
 EXPORT_SYMBOL(fre_register_trace);
 

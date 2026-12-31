@@ -96,7 +96,7 @@ struct sync_pt {
 
 static inline struct sync_timeline *fence_parent(struct dma_fence *fence)
 {
-	return container_of(fence->lock, struct sync_timeline, lock);
+	return container_of(dma_fence_spinlock(fence), struct sync_timeline, lock);
 }
 
 static const struct dma_fence_ops timeline_fence_ops;
@@ -170,12 +170,12 @@ static void timeline_fence_release(struct dma_fence *fence)
 	struct sync_timeline *parent = fence_parent(fence);
 	unsigned long flags;
 
-	spin_lock_irqsave(fence->lock, flags);
+	spin_lock_irqsave(dma_fence_spinlock(fence), flags);
 	if (!list_empty(&pt->link)) {
 		list_del(&pt->link);
 		rb_erase(&pt->node, &parent->pt_tree);
 	}
-	spin_unlock_irqrestore(fence->lock, flags);
+	spin_unlock_irqrestore(dma_fence_spinlock(fence), flags);
 
 	sync_timeline_put(parent);
 	dma_fence_free(fence);

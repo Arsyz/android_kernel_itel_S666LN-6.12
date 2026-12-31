@@ -172,6 +172,14 @@ static int pe50_get_prop(struct chg_alg_device *alg, enum chg_alg_props s, int *
 	int ret, i, max = 0;
 
 	switch ((int)s) {
+	case TRAN_ALG_PROP_PE5_INPUT_MA:
+		*value = 0;
+		if (READ_ONCE(data->inited) &&
+		    READ_ONCE(data->state) != PE50_ALGO_STOP &&
+		    (READ_ONCE(data->algo_num) == PE50_ALGO_NUM_RFC ||
+		     READ_ONCE(data->algo_num) == PE50_ALGO_NUM_PD))
+			*value = READ_ONCE(data->ita_setting);
+		break;
 	case PE50_PROP_TA_READY:
 		*value = data->ta_ready;
 		break;

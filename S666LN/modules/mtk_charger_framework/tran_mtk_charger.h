@@ -35,6 +35,7 @@ extern void tran_send_bat_cycle_uevent(struct mtk_charger *info);
 #define TRAN_ALG_PROP_PE5_STATUS	5
 #define TRAN_ALG_PROP_PE5_TAPER		6
 #define TRAN_ALG_PROP_PE5_POWER		7
+#define TRAN_ALG_PROP_PE5_INPUT_MA	16	/* wired TA request, zero when idle */
 /* smart_charging tran_device property: non-zero keeps fast charging off */
 #define TRAN_PROP_SC_BLOCK_ALG		7
 

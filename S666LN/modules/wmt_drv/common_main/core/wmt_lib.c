@@ -2755,6 +2755,12 @@ INT32 wmt_lib_trigger_reset(VOID)
 	return wmt_btm_trigger_reset();
 }
 
+/* Matches trigger_assert_cb exactly, as required by kCFI */
+INT32 wmt_lib_trigger_assert_for_plat(UINT32 type, UINT32 reason)
+{
+	return wmt_lib_trigger_assert((ENUM_WMTDRV_TYPE_T)type, reason);
+}
+
 INT32 wmt_lib_trigger_assert(ENUM_WMTDRV_TYPE_T type, UINT32 reason)
 {
 	return wmt_lib_trigger_assert_keyword(type, reason, NULL);

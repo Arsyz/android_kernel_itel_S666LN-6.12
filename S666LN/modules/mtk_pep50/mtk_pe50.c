@@ -150,6 +150,9 @@ static int tran_pe5_set_bat_cycle_cv(struct pe50_algo_info *info)
 		cycle = mtk->tran.bat_cycle;
 		thr = mtk->tran.cycle_thr_dt;
 	}
+	/* Without thresholds every battery would match the most aged set. */
+	if (!thr[0])
+		return 0;
 	if (cycle >= thr[2])
 		desc->ffc_lt = desc->ffc_gera[0];
 	else if (cycle >= thr[1])

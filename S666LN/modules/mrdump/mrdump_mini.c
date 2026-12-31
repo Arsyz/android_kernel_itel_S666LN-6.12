@@ -230,14 +230,12 @@ static unsigned long virt_2_pfn(unsigned long addr)
 			pfn = pmd_pfn(_pmd_val) +
 				((addr&~PMD_MASK) >> PAGE_SHIFT);
 		} else if (pmd_table(_pmd_val)) {
-			ptep = pte_offset_map(pmd, addr);
+			ptep = pte_offset_kernel(pmd, addr);
 			if (get_kernel_nofault(_pte_val, ptep)
 				|| !pte_present(_pte_val)) {
-				pte_unmap(ptep);
 				goto OUT;
 			}
 			pfn = pte_pfn(_pte_val);
-			pte_unmap(ptep);
 		}
 	}
 OUT:
@@ -277,14 +275,12 @@ static unsigned long virt_2_pfn(unsigned long addr)
 	if (pmd_sect(_pmd_val)) {
 		pfn = pmd_pfn(_pmd_val) + ((addr&~PMD_MASK) >> PAGE_SHIFT);
 	} else if (pmd_table(_pmd_val)) {
-		ptep = pte_offset_map(pmd, addr);
+		ptep = pte_offset_kernel(pmd, addr);
 		if (get_kernel_nofault(_pte_val, ptep)
 			|| !pte_present(_pte_val)) {
-			pte_unmap(ptep);
 			goto OUT;
 		}
 		pfn = pte_pfn(_pte_val);
-		pte_unmap(ptep);
 	}
 OUT:
 	return pfn;

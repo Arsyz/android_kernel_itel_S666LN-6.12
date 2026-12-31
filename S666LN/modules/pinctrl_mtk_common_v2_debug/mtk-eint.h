@@ -129,7 +129,6 @@ static inline int mtk_eint_find_irq(struct mtk_eint *eint, unsigned long eint_n)
 
 static inline void dump_eint_pin_status(unsigned int eint_num)
 {
-	return -EOPNOTSUPP;
 }
 #endif
 #endif /* __MTK_EINT_H */

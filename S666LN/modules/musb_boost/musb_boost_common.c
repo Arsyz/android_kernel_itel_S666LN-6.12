@@ -15,7 +15,6 @@
 #include <linux/kdev_t.h>
 #include <linux/timekeeping.h>
 #include <linux/usb/composite.h>
-#include <trace/hooks/sound.h>
 #include <linux/pm_wakeup.h>
 
 #include "usb_boost.h"
@@ -407,14 +406,6 @@ static void audio_boost_work(struct work_struct *work_struct)
 }
 
 #if IS_ENABLED(CONFIG_USB_MTK_HDRC)
-static void vh_sound_usb_support_cpu_suspend(void *unused,
-	struct usb_device *udev, int direction, bool *is_support)
-{
-	USB_BOOST_DBG("%s enter\n", __func__);
-
-	update_time_audio();
-	audio_boost_inst.request_func(0);
-}
 #endif
 
 static void default_setting(void)
@@ -836,8 +827,6 @@ static int musb_trace_init(void)
 		boost_ep_disable, NULL));
 	WARN_ON(register_trace_musb_g_giveback(
 		musb_g_giveback_boost, NULL));
-	WARN_ON(register_trace_android_vh_sound_usb_support_cpu_suspend(
-		vh_sound_usb_support_cpu_suspend, NULL));
 	WARN_ON(register_trace_musb_host_urb_giveback(
 		musb_host_urb_giveback_dbg, NULL));
 	return 0;

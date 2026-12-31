@@ -260,8 +260,8 @@ EXPORT_SYMBOL_GPL(mtk_afe_pcm_free);
 const struct snd_soc_component_driver mtk_afe_pcm_platform = {
 	.name		= AFE_PCM_NAME,
 	.pointer	= mtk_afe_pcm_pointer,
-	.pcm_construct	= mtk_afe_pcm_new,
-	.pcm_destruct	= mtk_afe_pcm_free,
+	.pcm_new	= mtk_afe_pcm_new,
+	.pcm_free	= mtk_afe_pcm_free,
 };
 EXPORT_SYMBOL_GPL(mtk_afe_pcm_platform);
 

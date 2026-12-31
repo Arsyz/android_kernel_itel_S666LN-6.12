@@ -42,20 +42,14 @@ static struct mrdump_mini_elf_header *mrdump_mini_ehdr;
 
 
 #ifdef CONFIG_MODULES
-struct module_sect_attr {
-	struct bin_attribute battr;
-	unsigned long address;
-};
-
+/* Private to kernel/module/sysfs.c, keep in sync with it. */
 struct module_sect_attrs {
 	struct attribute_group grp;
-	unsigned int nsections;
-	struct module_sect_attr attrs[];
+	struct bin_attribute attrs[];
 };
 
 struct module_notes_attrs {
-	struct kobject *dir;
-	unsigned int notes;
+	struct attribute_group grp;
 	struct bin_attribute attrs[];
 };
 
@@ -88,31 +82,29 @@ static void fill_ko_list(unsigned int idx, struct module *mod)
 	unsigned long text_addr = 0;
 	unsigned long init_addr = 0;
 	const void *build_id;
+	const struct bin_attribute *const *battr;
 	struct elf_note *note;
-	int i, search_nm, build_id_sz = 0;
+	int search_nm, build_id_sz = 0;
 
 	if (idx >= MAX_KO_NUM || !mod->sect_attrs || !mod->notes_attrs)
 		return;
 
 	search_nm = 2;
-	for (i = 0; i < mod->sect_attrs->nsections; i++) {
-		if (!strcmp(mod->sect_attrs->attrs[i].battr.attr.name,
-			    ".text")) {
-			text_addr = mod->sect_attrs->attrs[i].address;
+	for (battr = mod->sect_attrs->grp.bin_attrs; *battr; battr++) {
+		if (!strcmp((*battr)->attr.name, ".text")) {
+			text_addr = (unsigned long)(*battr)->private;
 			search_nm--;
-		} else if (!strcmp(mod->sect_attrs->attrs[i].battr.attr.name,
-				   ".init.text")) {
-			init_addr = mod->sect_attrs->attrs[i].address;
+		} else if (!strcmp((*battr)->attr.name, ".init.text")) {
+			init_addr = (unsigned long)(*battr)->private;
 			search_nm--;
 		}
 		if (!search_nm)
 			break;
 	}
 
-	for (i = 0; i < mod->notes_attrs->notes; i++) {
-		if (!strcmp(mod->notes_attrs->attrs[i].attr.name,
-			    ".note.gnu.build-id")) {
-			note = mod->notes_attrs->attrs[i].private;
+	for (battr = mod->notes_attrs->grp.bin_attrs; *battr; battr++) {
+		if (!strcmp((*battr)->attr.name, ".note.gnu.build-id")) {
+			note = (*battr)->private;
 			build_id = (void *)round_up(((unsigned long)(note + 1)
 						     + note->n_namesz), 4);
 			build_id_sz = note->n_descsz;

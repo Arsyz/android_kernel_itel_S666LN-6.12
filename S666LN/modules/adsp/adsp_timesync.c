@@ -36,7 +36,7 @@ struct timesync_control_s {
 
 static struct timesync_control_s timesync_ctrl;
 
-static u64 adsp_ts_tick_read(const struct cyclecounter *cc)
+static u64 adsp_ts_tick_read(struct cyclecounter *cc)
 {
 	return arch_timer_read_counter();
 }

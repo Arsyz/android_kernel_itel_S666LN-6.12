@@ -185,7 +185,7 @@ EXPORT_SYMBOL(prize_get_endoscope_sel_flag);
 //extern void prize_extcon_detect_cable(int en);
 extern void prize_sm_accdet_eint_func_extern(int state);
 
-static enum alarmtimer_restart endoscope_alarm_timer_func(struct alarm *alarm, ktime_t now)
+static void endoscope_alarm_timer_func(struct alarm *alarm, ktime_t now)
 {
 	struct endoscope_device *dev = container_of(alarm, struct endoscope_device,eoc_timer);
 	dev->eoc_irq_sta = gpio_get_value(dev->eoc_irq_gpio);
@@ -209,7 +209,6 @@ static enum alarmtimer_restart endoscope_alarm_timer_func(struct alarm *alarm, k
 
 	//enable_irq(eoc_dev->eoc_irq_num);
 	EOC_DEBUG("[endoscope dev] endoscope device  --- >end\n" );
- 	return ALARMTIMER_NORESTART;
 }
 
 static void endoscope_delay_detect_timer(struct endoscope_device* dev)

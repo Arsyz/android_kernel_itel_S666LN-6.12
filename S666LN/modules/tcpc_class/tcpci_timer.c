@@ -1050,7 +1050,7 @@ static void wake_up_work_func(struct work_struct *work)
 	__pm_relax(tcpc->wakeup_wake_lock);
 }
 
-static enum alarmtimer_restart
+static void
 	tcpc_timer_wakeup(struct alarm *alarm, ktime_t now)
 {
 	struct tcpc_device *tcpc =
@@ -1058,7 +1058,6 @@ static enum alarmtimer_restart
 
 	__pm_wakeup_event(tcpc->wakeup_wake_lock, 1000);
 	schedule_delayed_work(&tcpc->wake_up_work, 0);
-	return ALARMTIMER_NORESTART;
 }
 
 static enum hrtimer_restart tcpc_timer_drp_src_toggle(struct hrtimer *timer)

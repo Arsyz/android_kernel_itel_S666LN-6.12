@@ -64,7 +64,7 @@ static void wmt_alarm_dmp_info_handler(struct work_struct *work)
 	}
 }
 
-static enum alarmtimer_restart alarm_timer_handler(struct alarm *alarm,
+static void alarm_timer_handler(struct alarm *alarm,
 	ktime_t now)
 {
 	ktime_t kt;
@@ -76,8 +76,6 @@ static enum alarmtimer_restart alarm_timer_handler(struct alarm *alarm,
 	alarm_start_relative(&g_wmt_alarm.alarm_timer, kt);
 
 	spin_unlock_irqrestore(&g_wmt_alarm.alarm_lock, g_wmt_alarm.flags);
-
-	return ALARMTIMER_NORESTART;
 }
 
 static int _wmt_alarm_start_timer_nolock(unsigned int sec)

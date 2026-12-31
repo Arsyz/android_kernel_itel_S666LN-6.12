@@ -627,13 +627,12 @@ static int pe50_set_dvchg_protection(struct pe50_algo_info *info, bool dual)
 	return 0;
 }
 
-static enum alarmtimer_restart pe50_algo_timer_cb(struct alarm *alarm, ktime_t now)
+static void pe50_algo_timer_cb(struct alarm *alarm, ktime_t now)
 {
 	struct pe50_algo_data *data = container_of(alarm, struct pe50_algo_data, timer);
 
 	PE50_DBG("++\n");
 	pe50_wakeup_algo_thread(data);
-	return ALARMTIMER_NORESTART;
 }
 
 /* stop the algorithm, optionally resetting or hard-resetting the TA */

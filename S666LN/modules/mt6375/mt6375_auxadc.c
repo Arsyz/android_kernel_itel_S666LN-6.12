@@ -504,7 +504,7 @@ static void auxadc_vbat0_poll_work(struct work_struct *work)
 	__pm_relax(priv->vbat0_ws);
 }
 
-static enum alarmtimer_restart vbat0_alarm_poll_func(
+static void vbat0_alarm_poll_func(
 					struct alarm *alarm, ktime_t now)
 {
 	struct mt6375_priv *priv = container_of(alarm, struct mt6375_priv,
@@ -512,7 +512,6 @@ static enum alarmtimer_restart vbat0_alarm_poll_func(
 	dev_info(priv->dev, "%s: ++\n", __func__);
 	schedule_work(&priv->vbat0_work);
 	dev_info(priv->dev, "%s: --\n", __func__);
-	return ALARMTIMER_NORESTART;
 }
 
 static int auxadc_check_vbat_event(struct mt6375_priv *priv, u8 *status_buf)

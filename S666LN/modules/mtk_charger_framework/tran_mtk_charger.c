@@ -564,7 +564,7 @@ void mtk_start_alarm_recharger_timer(struct mtk_charger *info)
 	pr_info("%s: alarm hweoc timer start:%d\n", __func__, TRAN_RECHARGE_DELAY_S);
 }
 
-static enum alarmtimer_restart mtk_alarm_timer_recharger_func(struct alarm *alarm,
+static void mtk_alarm_timer_recharger_func(struct alarm *alarm,
 							      ktime_t now)
 {
 	struct mtk_charger *info = container_of(alarm, struct mtk_charger,
@@ -572,7 +572,6 @@ static enum alarmtimer_restart mtk_alarm_timer_recharger_func(struct alarm *alar
 
 	queue_work(system_wq, &info->tran.recharger_work);
 	chr_err("%s: alarm recharger timer func run succ\n", __func__);
-	return ALARMTIMER_NORESTART;
 }
 
 static void mtk_recharger_work(struct work_struct *work)

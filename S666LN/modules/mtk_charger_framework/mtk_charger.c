@@ -2845,7 +2845,7 @@ static int charger_pm_event(struct notifier_block *notifier,
 }
 #endif /* CONFIG_PM */
 
-static enum alarmtimer_restart
+static void
 	mtk_charger_alarm_timer_func(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info =
@@ -2876,8 +2876,6 @@ static enum alarmtimer_restart
 			ktime_us_delta(time_p[6], time_p[5]),
 			ktime_us_delta(time_p[7], time_p[6]),
 			ktime_us_delta(time_p[7], time_p[0]));
-
-	return ALARMTIMER_NORESTART;
 }
 
 static void mtk_charger_init_timer(struct mtk_charger *info)

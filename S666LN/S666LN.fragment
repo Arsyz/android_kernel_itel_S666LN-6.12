@@ -196,3 +196,6 @@ CONFIG_ANDROID_BINDER_IPC=y
 CONFIG_ANDROID_BINDERFS=y
 CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"
 
+# The proxy cannot serve the two bias lines that both panel nodes share.
+# CONFIG_GPIO_SHARED is not set
+

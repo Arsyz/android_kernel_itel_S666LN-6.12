@@ -2471,7 +2471,7 @@ static int tfa98xx_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	switch (fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
 	case SND_SOC_DAIFMT_I2S:
 		if ((fmt & SND_SOC_DAIFMT_MASTER_MASK)
-				!= SND_SOC_DAIFMT_CBS_CFS) {
+				!= SND_SOC_DAIFMT_CBC_CFC) {
 			dev_err(codec->dev, "Invalid Codec master mode\n");
 			pr_err("Invalid Codec master mode\n");
 			return -EINVAL;

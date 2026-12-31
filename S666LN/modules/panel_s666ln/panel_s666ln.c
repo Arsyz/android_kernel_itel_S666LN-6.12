@@ -240,7 +240,10 @@ static int rs4_probe(struct mipi_dsi_device *dsi)
 	}
 	of_node_put(remote);
 
-	ctx = devm_kzalloc(dev, sizeof(*ctx), GFP_KERNEL);
+	ctx = devm_drm_panel_alloc(dev, struct rs4_panel, panel, &rs4_funcs,
+				   DRM_MODE_CONNECTOR_DSI);
+	if (IS_ERR(ctx))
+		return PTR_ERR(ctx);
 	params = devm_kzalloc(dev, sizeof(*params), GFP_KERNEL);
 	if (!ctx || !params)
 		return -ENOMEM;
@@ -272,7 +275,6 @@ static int rs4_probe(struct mipi_dsi_device *dsi)
 	params->lcm_esd_check_table[0].para_list[0] = 0x9c;
 
 	/* Preserve the bootloader's live display until the first power cycle. */
-	drm_panel_init(&ctx->panel, dev, &rs4_funcs, DRM_MODE_CONNECTOR_DSI);
 	ctx->powered = true;
 	ctx->panel.prepared = true;
 	ctx->panel.enabled = true;

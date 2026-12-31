@@ -1294,7 +1294,7 @@ MODULE_DEVICE_TABLE(of, tz_system_of_match);
 
 struct platform_driver tz_system_driver = {
 	.probe = tz_system_probe,
-	.remove_new = tz_system_remove,
+	.remove = tz_system_remove,
 	.driver	= {
 		.name = MODULE_NAME,
 		.owner = THIS_MODULE,

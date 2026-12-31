@@ -134,7 +134,7 @@ static const struct of_device_id g_gpufreq_of_match[] = {
 };
 static struct platform_driver g_gpufreq_pdrv = {
 	.probe = __gpufreq_pdrv_probe,
-	.remove_new = __gpufreq_pdrv_remove,
+	.remove = __gpufreq_pdrv_remove,
 	.driver = {
 		.name = "gpufreq",
 		.owner = THIS_MODULE,

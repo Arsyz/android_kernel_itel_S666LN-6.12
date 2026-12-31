@@ -100,7 +100,7 @@ static struct platform_driver musb_driver = {
 		    .pm = MUSB_DEV_PM_OPS,
 		   },
 	.probe = musb_probe,
-	.remove_new = musb_remove_main,
+	.remove = musb_remove_main,
 	.shutdown = musb_shutdown_main,
 };
 module_platform_driver(musb_driver);

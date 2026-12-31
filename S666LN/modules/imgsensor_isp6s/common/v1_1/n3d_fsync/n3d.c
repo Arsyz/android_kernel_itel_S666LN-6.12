@@ -789,7 +789,7 @@ static const struct of_device_id gn3d_of_device_id[] = {
 
 static struct platform_driver gn3d_platform_driver = {
 	.probe = n3d_probe,
-	.remove_new = n3d_remove,
+	.remove = n3d_remove,
 	.suspend = n3d_suspend,
 	.resume = n3d_resume,
 	.driver = {

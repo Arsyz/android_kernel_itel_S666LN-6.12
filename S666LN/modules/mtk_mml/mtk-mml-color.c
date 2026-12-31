@@ -564,7 +564,7 @@ MODULE_DEVICE_TABLE(of, mml_color_driver_dt_match);
 
 struct platform_driver mml_color_driver = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mediatek-mml-color",
 		.owner = THIS_MODULE,

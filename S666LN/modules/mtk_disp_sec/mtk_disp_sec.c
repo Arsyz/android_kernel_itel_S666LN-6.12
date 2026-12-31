@@ -195,7 +195,7 @@ static const struct of_device_id of_disp_sec_match_tbl[] = {
 
 static struct platform_driver disp_sec_drv = {
 	.probe = disp_sec_probe,
-	.remove_new = disp_sec_remove,
+	.remove = disp_sec_remove,
 	.driver = {
 		.name = "mtk_disp_sec",
 		.of_match_table = of_disp_sec_match_tbl,
@@ -476,7 +476,7 @@ static const struct of_device_id of_disp_mtee_match_tbl[] = {
 
 static struct platform_driver disp_mtee_drv = {
 	.probe = disp_mtee_probe,
-	.remove_new = disp_mtee_remove,
+	.remove = disp_mtee_remove,
 	.driver = {
 		.name = "mtk_mtee_sec",
 		.of_match_table = of_disp_mtee_match_tbl,

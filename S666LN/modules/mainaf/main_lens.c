@@ -739,7 +739,7 @@ static const struct of_device_id gaf_of_device_id[] = {
 /* platform structure */
 static struct platform_driver g_stAF_Driver = {
 	.probe = AF_probe,
-	.remove_new = AF_remove,
+	.remove = AF_remove,
 	.suspend = AF_suspend,
 	.resume = AF_resume,
 	.driver = {

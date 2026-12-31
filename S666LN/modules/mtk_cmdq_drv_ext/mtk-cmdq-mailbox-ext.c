@@ -2501,7 +2501,7 @@ static const struct of_device_id cmdq_of_ids[] = {
 
 static struct platform_driver cmdq_drv = {
 	.probe = cmdq_probe,
-	.remove_new = cmdq_remove,
+	.remove = cmdq_remove,
 	.driver = {
 		.name = CMDQ_DRIVER_NAME,
 		.pm = &cmdq_pm_ops,

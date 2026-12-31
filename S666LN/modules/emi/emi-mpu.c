@@ -1060,7 +1060,7 @@ static void emimpu_remove(struct platform_device *pdev)
 
 static struct platform_driver emimpu_driver = {
 	.probe = emimpu_probe,
-	.remove_new = emimpu_remove,
+	.remove = emimpu_remove,
 	.driver = {
 		.name = "emimpu_driver",
 		.owner = THIS_MODULE,

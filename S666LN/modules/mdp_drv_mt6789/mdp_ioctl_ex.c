@@ -1813,7 +1813,7 @@ static const struct of_device_id mdpsyscon_of_ids[] = {
 
 static struct platform_driver mdpsyscon = {
 	.probe = mdpsys_con_probe,
-	.remove_new = mdpsys_con_remove,
+	.remove = mdpsys_con_remove,
 	.driver = {
 		.name = "mtk_mdpsys_con",
 		.owner = THIS_MODULE,

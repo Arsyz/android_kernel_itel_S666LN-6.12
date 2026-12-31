@@ -261,7 +261,7 @@ MODULE_DEVICE_TABLE(of, cpu_power_throttling_of_match);
 
 static struct platform_driver cpu_power_throttling_driver = {
 	.probe = mtk_cpu_power_throttling_probe,
-	.remove_new = mtk_cpu_power_throttling_remove,
+	.remove = mtk_cpu_power_throttling_remove,
 	.driver = {
 		.name = "mtk-cpu_power_throttling",
 		.of_match_table = cpu_power_throttling_of_match,

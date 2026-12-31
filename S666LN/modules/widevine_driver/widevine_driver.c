@@ -200,7 +200,7 @@ MODULE_DEVICE_TABLE(of, wv_of_match);
 
 static struct platform_driver mtk_wv_driver = {
 	.probe = wv_probe,
-	.remove_new = wv_remove,
+	.remove = wv_remove,
 	.driver = {
 		.name = WV_DEVNAME,
 		.owner  = THIS_MODULE,

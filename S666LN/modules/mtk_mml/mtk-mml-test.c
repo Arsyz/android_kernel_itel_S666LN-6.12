@@ -1433,7 +1433,7 @@ MODULE_DEVICE_TABLE(of, test_of_ids);
 
 struct platform_driver mtk_mml_test_drv = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mml_test",
 		.of_match_table = test_of_ids,

@@ -1110,7 +1110,7 @@ static const struct of_device_id mtk_dvfsrc_helper_of_match[] = {
 
 static struct platform_driver mtk_dvfsrc_helper_driver = {
 	.probe	= mtk_dvfsrc_helper_probe,
-	.remove_new	= mtk_dvfsrc_helper_remove,
+	.remove	= mtk_dvfsrc_helper_remove,
 	.driver = {
 		.name = "mtk-dvfsrc-helper",
 		.of_match_table = of_match_ptr(mtk_dvfsrc_helper_of_match),

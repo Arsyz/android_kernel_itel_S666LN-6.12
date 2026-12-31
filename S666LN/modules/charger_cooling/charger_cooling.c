@@ -315,7 +315,7 @@ static void charger_cooling_remove(struct platform_device *pdev)
 
 static struct platform_driver charger_cooling_driver = {
 	.probe = charger_cooling_probe,
-	.remove_new = charger_cooling_remove,
+	.remove = charger_cooling_remove,
 	.driver = {
 		.name = "mtk-charger-cooling",
 		.of_match_table = charger_cooling_of_match,

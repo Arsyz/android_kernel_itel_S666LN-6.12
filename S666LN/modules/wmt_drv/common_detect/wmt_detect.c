@@ -290,7 +290,7 @@ MODULE_DEVICE_TABLE(of, wmt_detect_match);
 
 static struct platform_driver wmt_detect_driver = {
 	.probe = wmt_detect_probe,
-	.remove_new = wmt_detect_remove,
+	.remove = wmt_detect_remove,
 	.driver = {
 		.owner = THIS_MODULE,
 		.name = "mediatek,connectivity-combo",

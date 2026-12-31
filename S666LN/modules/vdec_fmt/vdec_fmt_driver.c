@@ -1466,7 +1466,7 @@ static const struct dev_pm_ops vdec_fmt_pm_ops = {
 
 static struct platform_driver vdec_fmt_driver = {
 	.probe  = vdec_fmt_probe,
-	.remove_new = vdec_fmt_remove,
+	.remove = vdec_fmt_remove,
 	.driver = {
 		.name   = VDEC_FMT_DEVNAME,
 		.owner  = THIS_MODULE,

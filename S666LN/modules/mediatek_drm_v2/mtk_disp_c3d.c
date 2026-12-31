@@ -1162,7 +1162,7 @@ MODULE_DEVICE_TABLE(of, mtk_disp_c3d_driver_dt_match);
 
 struct platform_driver mtk_disp_c3d_driver = {
 	.probe = mtk_disp_c3d_probe,
-	.remove_new = mtk_disp_c3d_remove,
+	.remove = mtk_disp_c3d_remove,
 	.driver = {
 			.name = "mediatek-disp-c3d",
 			.owner = THIS_MODULE,

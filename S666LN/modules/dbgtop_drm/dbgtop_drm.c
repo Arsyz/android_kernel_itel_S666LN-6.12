@@ -155,7 +155,7 @@ static const struct of_device_id mtk_dbgtop_drm_of_ids[] = {
 
 static struct platform_driver mtk_dbgtop_drm = {
 	.probe = mtk_dbgtop_drm_probe,
-	.remove_new = mtk_dbgtop_drm_remove,
+	.remove = mtk_dbgtop_drm_remove,
 	.driver = {
 		.name = "mtk_dbgtop_drm",
 		.owner = THIS_MODULE,

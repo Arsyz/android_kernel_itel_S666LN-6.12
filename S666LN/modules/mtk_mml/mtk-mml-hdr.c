@@ -1165,7 +1165,7 @@ MODULE_DEVICE_TABLE(of, mml_hdr_driver_dt_match);
 
 struct platform_driver mml_hdr_driver = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mediatek-mml-hdr",
 		.owner = THIS_MODULE,

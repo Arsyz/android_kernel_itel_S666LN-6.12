@@ -427,7 +427,7 @@ MODULE_DEVICE_TABLE(of, mml_mutex_driver_dt_match);
 
 struct platform_driver mml_mutex_driver = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mediatek-mml-mutex",
 		.owner = THIS_MODULE,

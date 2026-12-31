@@ -204,7 +204,7 @@ static void mt6893_qos_remove(struct platform_device *pdev)
 
 static struct platform_driver mt6893_qos_platdrv = {
 	.probe	= mt6893_qos_probe,
-	.remove_new	= mt6893_qos_remove,
+	.remove	= mt6893_qos_remove,
 	.driver	= {
 		.name	= "mt6893-qos",
 		.of_match_table = mtk_qos_of_match,

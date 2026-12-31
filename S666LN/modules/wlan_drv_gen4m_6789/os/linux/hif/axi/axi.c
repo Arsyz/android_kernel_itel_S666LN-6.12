@@ -989,7 +989,7 @@ uint32_t glRegisterBus(probe_card pfProbe, remove_card pfRemove)
 	pfWlanRemove = pfRemove;
 
 	mtk_axi_driver.probe = mtk_axi_probe;
-	mtk_axi_driver.remove_new = mtk_axi_remove;
+	mtk_axi_driver.remove = mtk_axi_remove;
 
 	mtk_axi_driver.suspend = mtk_axi_suspend;
 	mtk_axi_driver.resume = mtk_axi_resume;

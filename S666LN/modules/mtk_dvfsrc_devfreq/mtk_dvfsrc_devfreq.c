@@ -204,7 +204,7 @@ static void dvfsrc_devfreq_remove(struct platform_device *pdev)
 
 static struct platform_driver dvfsrc_devfreq_platdrv = {
 	.probe	= dvfsrc_devfreq_probe,
-	.remove_new = dvfsrc_devfreq_remove,
+	.remove = dvfsrc_devfreq_remove,
 	.driver = {
 		.name	= "mtk-dvfsrc-devfreq",
 	},

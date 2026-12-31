@@ -832,7 +832,7 @@ MODULE_DEVICE_TABLE(of, mtk_pd_adapter_of_match);
 
 static struct platform_driver mtk_pd_adapter_driver = {
 	.probe = mtk_pd_adapter_probe,
-	.remove_new = mtk_pd_adapter_remove,
+	.remove = mtk_pd_adapter_remove,
 	.shutdown = mtk_pd_adapter_shutdown,
 	.driver = {
 		   .name = "pd_adapter",

@@ -3188,7 +3188,7 @@ static const struct of_device_id vow_of_match[] = {
 
 static struct platform_driver VowDrv_driver = {
 	.probe    = VowDrv_probe,
-	.remove_new   = VowDrv_remove,
+	.remove   = VowDrv_remove,
 	.shutdown = VowDrv_shutdown,
 	.suspend  = VowDrv_suspend,
 	.resume   = VowDrv_resume,

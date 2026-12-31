@@ -565,7 +565,7 @@ static void mt6789_devapc_remove(struct platform_device *dev)
 
 static struct platform_driver mt6789_devapc_driver = {
 	.probe = mt6789_devapc_probe,
-	.remove_new = mt6789_devapc_remove,
+	.remove = mt6789_devapc_remove,
 	.driver = {
 		.name = KBUILD_MODNAME,
 		.of_match_table = mt6789_devapc_dt_match,

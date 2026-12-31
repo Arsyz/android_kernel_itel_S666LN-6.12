@@ -226,7 +226,7 @@ const struct dev_pm_ops mtk_btif_drv_pm_ops = {
 
 struct platform_driver mtk_btif_dev_drv = {
 	.probe = mtk_btif_probe,
-	.remove_new = mtk_btif_remove,
+	.remove = mtk_btif_remove,
 #ifdef CONFIG_PM
 	.suspend = mtk_btif_suspend,
 	.resume = mtk_btif_resume,

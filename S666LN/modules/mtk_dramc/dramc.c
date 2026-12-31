@@ -803,7 +803,7 @@ static const struct of_device_id dramc_of_ids[] = {
 
 static struct platform_driver dramc_drv = {
 	.probe = dramc_probe,
-	.remove_new = dramc_remove,
+	.remove = dramc_remove,
 	.driver = {
 		.name = "dramc_drv",
 		.owner = THIS_MODULE,

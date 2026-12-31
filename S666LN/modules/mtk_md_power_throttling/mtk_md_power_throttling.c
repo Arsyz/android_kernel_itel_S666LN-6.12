@@ -232,7 +232,7 @@ static const struct of_device_id md_power_throttling_of_match[] = {
 MODULE_DEVICE_TABLE(of, md_power_throttling_of_match);
 static struct platform_driver md_power_throttling_driver = {
 	.probe = mtk_md_power_throttling_probe,
-	.remove_new = mtk_md_power_throttling_remove,
+	.remove = mtk_md_power_throttling_remove,
 	.driver = {
 		.name = "mtk-md_power_throttling",
 		.of_match_table = md_power_throttling_of_match,

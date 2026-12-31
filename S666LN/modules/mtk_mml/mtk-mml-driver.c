@@ -1168,7 +1168,7 @@ static const struct dev_pm_ops mml_pm_ops = {
 
 static struct platform_driver mtk_mml_driver = {
 	.probe = mml_probe,
-	.remove_new = mml_remove,
+	.remove = mml_remove,
 	.driver = {
 		.name = "mediatek-mml",
 		.owner = THIS_MODULE,

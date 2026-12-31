@@ -358,7 +358,7 @@ static const struct of_device_id mtk_mmqos_mt6789_of_ids[] = {
 MODULE_DEVICE_TABLE(of, mtk_mmqos_mt6789_of_ids);
 static struct platform_driver mtk_mmqos_mt6789_driver = {
 .probe = mtk_mmqos_probe,
-.remove_new = mtk_mmqos_remove,
+.remove = mtk_mmqos_remove,
 .driver = {
 .name = "mtk-mt6789-mmqos",
 .of_match_table = mtk_mmqos_mt6789_of_ids,

@@ -242,7 +242,7 @@ static void emiisu_remove(struct platform_device *pdev)
 
 static struct platform_driver emiisu_drv = {
 	.probe = emiisu_probe,
-	.remove_new = emiisu_remove,
+	.remove = emiisu_remove,
 	.driver = {
 		.name = "emiisu_drv",
 		.owner = THIS_MODULE,

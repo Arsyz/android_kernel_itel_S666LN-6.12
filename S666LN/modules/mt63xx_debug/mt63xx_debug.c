@@ -121,7 +121,7 @@ static struct platform_driver mt63xx_debug_driver = {
 		.of_match_table = mt63xx_debug_of_match,
 	},
 	.probe = mt63xx_debug_probe,
-	.remove_new = mt63xx_debug_remove,
+	.remove = mt63xx_debug_remove,
 };
 
 module_platform_driver(mt63xx_debug_driver);

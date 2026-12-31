@@ -7698,7 +7698,7 @@ const struct dev_pm_ops DIP_pm_ops = {
  **************************************************************/
 static struct platform_driver DipDriver = {
 	.probe   = DIP_probe,
-	.remove_new  = DIP_remove,
+	.remove  = DIP_remove,
 	.suspend = DIP_suspend,
 	.resume  = DIP_resume,
 	.driver  = {

@@ -92,7 +92,7 @@ static const struct of_device_id tm_of_match_table[] = {
 
 static struct platform_driver ssheap_driver = {
 	.probe = ssheap_init,
-	.remove_new = ssheap_exit,
+	.remove = ssheap_exit,
 	.driver = {
 			.name = "trusted_mem_ssheap",
 			.of_match_table = tm_of_match_table,

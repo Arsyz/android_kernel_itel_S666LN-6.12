@@ -1413,7 +1413,7 @@ struct platform_device pd_device = {
 
 static struct platform_driver pd_driver = {
 	.probe = mtk_pd_probe,
-	.remove_new = mtk_pd_remove,
+	.remove = mtk_pd_remove,
 	.shutdown = mtk_pd_shutdown,
 	.driver = {
 		   .name = "pd",

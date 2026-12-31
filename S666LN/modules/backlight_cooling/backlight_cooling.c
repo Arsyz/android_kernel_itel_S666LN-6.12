@@ -167,7 +167,7 @@ static void backlight_cooling_remove(struct platform_device *pdev)
 
 static struct platform_driver backlight_cooling_driver = {
 	.probe = backlight_cooling_probe,
-	.remove_new = backlight_cooling_remove,
+	.remove = backlight_cooling_remove,
 	.driver = {
 		.name = "mtk-backlight-cooling",
 		.of_match_table = backlight_cooling_of_match,

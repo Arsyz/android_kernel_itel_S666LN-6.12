@@ -18187,7 +18187,7 @@ MODULE_DEVICE_TABLE(of, ddp_driver_dt_match);
 
 struct platform_driver mtk_ddp_driver = {
 	.probe = mtk_ddp_probe,
-	.remove_new = mtk_ddp_remove,
+	.remove = mtk_ddp_remove,
 	.driver = {
 
 			.name = "mediatek-ddp",

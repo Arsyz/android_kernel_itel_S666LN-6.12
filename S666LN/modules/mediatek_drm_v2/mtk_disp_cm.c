@@ -402,7 +402,7 @@ MODULE_DEVICE_TABLE(of, mtk_disp_cm_driver_dt_match);
 
 struct platform_driver mtk_disp_cm_driver = {
 	.probe = mtk_disp_cm_probe,
-	.remove_new = mtk_disp_cm_remove,
+	.remove = mtk_disp_cm_remove,
 	.driver = {
 		.name = "mediatek-disp-cm",
 		.owner = THIS_MODULE,

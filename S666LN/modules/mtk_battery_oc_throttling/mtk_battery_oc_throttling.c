@@ -814,7 +814,7 @@ static struct platform_driver battery_oc_throttling_driver = {
 		.pm = &battery_oc_throttling_pm_ops,
 	},
 	.probe = battery_oc_throttling_probe,
-	.remove_new = battery_oc_throtting_remove,
+	.remove = battery_oc_throtting_remove,
 };
 module_platform_driver(battery_oc_throttling_driver);
 

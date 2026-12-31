@@ -1587,7 +1587,7 @@ MODULE_DEVICE_TABLE(of, mml_sys_of_ids);
 
 struct platform_driver mml_sys_driver = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mediatek-mmlsys",
 		.owner = THIS_MODULE,

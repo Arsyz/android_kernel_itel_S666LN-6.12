@@ -568,7 +568,7 @@ static const struct dev_pm_ops atf_pm_ops = {
 
 static struct platform_driver atf_logger_driver_probe = {
 	.probe = atf_logger_probe,
-	.remove_new = atf_logger_remove,
+	.remove = atf_logger_remove,
 	.driver = {
 		.name = "atf_log",
 		.owner = THIS_MODULE,

@@ -1335,7 +1335,7 @@ static const struct of_device_id tz_tee_match[] = {
 
 static struct platform_driver tz_tee_driver = {
 	.probe = tz_tee_probe,
-	.remove_new = tz_tee_remove,
+	.remove = tz_tee_remove,
 
 	.driver = {
 		.name = "tzdrv",

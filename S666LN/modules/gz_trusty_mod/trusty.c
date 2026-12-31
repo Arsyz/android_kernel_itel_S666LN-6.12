@@ -1062,7 +1062,7 @@ static const struct of_device_id trusty_of_match[] = {
 
 static struct platform_driver trusty_driver = {
 	.probe = trusty_probe,
-	.remove_new = trusty_remove,
+	.remove = trusty_remove,
 	.driver = {
 		   .name = "trusty",
 		   .owner = THIS_MODULE,
@@ -1077,7 +1077,7 @@ static const struct of_device_id nebula_of_match[] = {
 
 static struct platform_driver nebula_driver = {
 	.probe = trusty_probe,
-	.remove_new = trusty_remove,
+	.remove = trusty_remove,
 	.driver = {
 		   .name = "nebula",
 		   .owner = THIS_MODULE,

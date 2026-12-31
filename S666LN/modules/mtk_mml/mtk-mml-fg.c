@@ -271,7 +271,7 @@ MODULE_DEVICE_TABLE(of, mml_fg_driver_dt_match);
 
 struct platform_driver mml_fg_driver = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mediatek-mml-fg",
 		.owner = THIS_MODULE,

@@ -1189,7 +1189,7 @@ static const struct of_device_id cam_mem_of_ids[] = {
 
 static struct platform_driver CamMemDriver = {
 	.probe = cam_mem_probe,
-	.remove_new = cam_mem_remove,
+	.remove = cam_mem_remove,
 	.suspend = cam_mem_suspend,
 	.resume = cam_mem_resume,
 	.driver = {

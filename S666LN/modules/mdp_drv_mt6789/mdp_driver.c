@@ -1287,7 +1287,7 @@ static const struct dev_pm_ops cmdq_pm_ops = {
 
 static struct platform_driver gCmdqDriver = {
 	.probe = cmdq_probe,
-	.remove_new = cmdq_remove,
+	.remove = cmdq_remove,
 	.driver = {
 		.name = MDP_DRIVER_DEVICE_NAME,
 		.owner = THIS_MODULE,

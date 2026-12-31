@@ -2578,7 +2578,7 @@ static const struct of_device_id vcp_of_ids[] = {
 
 static struct platform_driver mtk_vcp_device = {
 	.probe = vcp_device_probe,
-	.remove_new = vcp_device_remove,
+	.remove = vcp_device_remove,
 	.driver = {
 		.name = "vcp",
 		.owner = THIS_MODULE,
@@ -2611,7 +2611,7 @@ static const struct of_device_id vcp_ube_core_of_ids[] = {
 
 static struct platform_driver mtk_vcp_io_vdec = {
 	.probe = vcp_io_device_probe,
-	.remove_new = vcp_io_device_remove,
+	.remove = vcp_io_device_remove,
 	.driver = {
 		.name = "vcp_io_vdec",
 		.owner = THIS_MODULE,
@@ -2621,7 +2621,7 @@ static struct platform_driver mtk_vcp_io_vdec = {
 
 static struct platform_driver mtk_vcp_io_venc = {
 	.probe = vcp_io_device_probe,
-	.remove_new = vcp_io_device_remove,
+	.remove = vcp_io_device_remove,
 	.driver = {
 		.name = "vcp_io_venc",
 		.owner = THIS_MODULE,
@@ -2631,7 +2631,7 @@ static struct platform_driver mtk_vcp_io_venc = {
 
 static struct platform_driver mtk_vcp_io_work = {
 	.probe = vcp_io_device_probe,
-	.remove_new = vcp_io_device_remove,
+	.remove = vcp_io_device_remove,
 	.driver = {
 		.name = "vcp_io_work",
 		.owner = THIS_MODULE,
@@ -2641,7 +2641,7 @@ static struct platform_driver mtk_vcp_io_work = {
 
 static struct platform_driver mtk_vcp_io_ube_lat = {
 	.probe = vcp_io_device_probe,
-	.remove_new = vcp_io_device_remove,
+	.remove = vcp_io_device_remove,
 	.driver = {
 		.name = "vcp_io_ube_lat",
 		.owner = THIS_MODULE,
@@ -2651,7 +2651,7 @@ static struct platform_driver mtk_vcp_io_ube_lat = {
 
 static struct platform_driver mtk_vcp_io_ube_core = {
 	.probe = vcp_io_device_probe,
-	.remove_new = vcp_io_device_remove,
+	.remove = vcp_io_device_remove,
 	.driver = {
 		.name = "vcp_io_ube_core",
 		.owner = THIS_MODULE,

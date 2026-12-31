@@ -2795,7 +2795,7 @@ static void mt_scp_dvfs_pdrv_remove(struct platform_device *pdev)
 
 static struct platform_driver mt_scp_dvfs_pdrv = {
 	.probe = mt_scp_dvfs_pdrv_probe,
-	.remove_new = mt_scp_dvfs_pdrv_remove,
+	.remove = mt_scp_dvfs_pdrv_remove,
 	.driver = {
 		.name = "scp_dvfs",
 		.owner = THIS_MODULE,

@@ -1568,7 +1568,7 @@ static const struct of_device_id mtk_dvfsrc_of_match[] = {
 
 static struct platform_driver mtk_dvfsrc_driver = {
 	.probe	= mtk_dvfsrc_probe,
-	.remove_new	= mtk_dvfsrc_remove,
+	.remove	= mtk_dvfsrc_remove,
 	.driver = {
 		.name = "mtk-dvfsrc",
 		.of_match_table = of_match_ptr(mtk_dvfsrc_of_match),

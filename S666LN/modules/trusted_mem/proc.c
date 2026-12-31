@@ -347,7 +347,7 @@ static const struct of_device_id tm_of_match_table[] = {
 
 static struct platform_driver trusted_mem_driver = {
 	.probe = trusted_mem_init,
-	.remove_new = trusted_mem_exit,
+	.remove = trusted_mem_exit,
 	.driver = {
 		.name = "trusted_mem",
 		.of_match_table = tm_of_match_table,

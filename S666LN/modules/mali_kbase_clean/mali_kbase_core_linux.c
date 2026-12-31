@@ -5658,7 +5658,7 @@ MODULE_DEVICE_TABLE(of, kbase_dt_ids);
 
 static struct platform_driver kbase_platform_driver = {
 	.probe = kbase_platform_device_probe,
-	.remove_new = kbase_platform_device_remove,
+	.remove = kbase_platform_device_remove,
 	.driver = {
 		   .name = kbase_drv_name,
 		   .pm = &kbase_pm_ops,

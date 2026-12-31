@@ -3392,7 +3392,7 @@ const struct dev_pm_ops RSC_pm_ops = {
  ******************************************************************************/
 static struct platform_driver RSCDriver = {
 	.probe = RSC_probe,
-	.remove_new = RSC_remove,
+	.remove = RSC_remove,
 	.suspend = RSC_suspend,
 	.resume = RSC_resume,
 	.driver = {

@@ -3511,7 +3511,7 @@ static const struct dev_pm_ops mtk_vcu_pm_ops = {
 
 static struct platform_driver mtk_vcu_driver = {
 	.probe  = mtk_vcu_probe,
-	.remove_new = mtk_vcu_remove,
+	.remove = mtk_vcu_remove,
 	.driver = {
 		.name   = "mtk_vcu",
 		.owner  = THIS_MODULE,
@@ -3591,7 +3591,7 @@ static void mtk_vcu_io_remove(struct platform_device *pdev)
 
 static struct platform_driver mtk_vcu_io_driver = {
 	.probe  = mtk_vcu_io_probe,
-	.remove_new = mtk_vcu_io_remove,
+	.remove = mtk_vcu_io_remove,
 	.driver = {
 		.name   = "mtk_vcu_io",
 		.owner  = THIS_MODULE,

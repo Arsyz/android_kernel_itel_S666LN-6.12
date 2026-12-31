@@ -4923,7 +4923,7 @@ static struct platform_driver musb_driver = {
 		.of_match_table = apusb_of_ids,
 	},
 	.probe = musb_probe,
-	.remove_new = mt_usb_remove,
+	.remove = mt_usb_remove,
 	/* .shutdown = musb_shutdown, */
 };
 module_platform_driver(musb_driver);

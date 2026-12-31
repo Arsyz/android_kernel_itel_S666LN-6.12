@@ -2717,7 +2717,7 @@ static void mtk_tphy_remove(struct platform_device *pdev)
 
 static struct platform_driver mtk_tphy_driver = {
 	.probe		= mtk_tphy_probe,
-	.remove_new		= mtk_tphy_remove,
+	.remove		= mtk_tphy_remove,
 	.driver		= {
 		.name	= "mtk-tphy",
 		.of_match_table = mtk_tphy_id_table,

@@ -155,7 +155,7 @@ struct CONSYS_BASE_ADDRESS conn_reg;
 
 static struct platform_driver mtk_wmt_dev_drv = {
 	.probe = mtk_wmt_probe,
-	.remove_new = mtk_wmt_remove,
+	.remove = mtk_wmt_remove,
 	.driver = {
 		   .name = "mtk_wmt",
 		   .owner = THIS_MODULE,

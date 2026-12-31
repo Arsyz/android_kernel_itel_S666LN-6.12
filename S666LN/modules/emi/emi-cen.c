@@ -1322,7 +1322,7 @@ static const struct of_device_id emicen_of_ids[] = {
 
 static struct platform_driver emicen_drv = {
 	.probe = emicen_probe,
-	.remove_new = emicen_remove,
+	.remove = emicen_remove,
 	.driver = {
 		.name = "emicen_drv",
 		.owner = THIS_MODULE,

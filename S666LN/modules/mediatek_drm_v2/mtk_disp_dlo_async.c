@@ -184,7 +184,7 @@ MODULE_DEVICE_TABLE(of, mtk_disp_dlo_async_driver_dt_match);
 
 struct platform_driver mtk_disp_dlo_async_driver = {
 	.probe = mtk_disp_dlo_async_probe,
-	.remove_new = mtk_disp_dlo_async_remove,
+	.remove = mtk_disp_dlo_async_remove,
 	.driver = {
 		.name = "mediatek-disp-dlo-async",
 		.owner = THIS_MODULE,

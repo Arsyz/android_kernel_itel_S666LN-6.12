@@ -2464,7 +2464,7 @@ static const struct of_device_id gimgsensor_of_device_id[] = {
 
 static struct platform_driver gimgsensor_platform_driver = {
 	.probe   = imgsensor_probe,
-	.remove_new  = imgsensor_remove,
+	.remove  = imgsensor_remove,
 	.suspend = imgsensor_suspend,
 	.resume  = imgsensor_resume,
 	.driver  = {

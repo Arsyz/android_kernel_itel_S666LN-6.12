@@ -244,7 +244,7 @@ static const struct of_device_id fh_of_match[] = {
 
 static struct platform_driver fhctl_driver = {
 	.probe = fh_plt_drv_probe,
-	.remove_new = fh_plt_drv_remove,
+	.remove = fh_plt_drv_remove,
 	.shutdown = fh_plt_drv_shutdown,
 	.driver = {
 		.name = "fhctl",

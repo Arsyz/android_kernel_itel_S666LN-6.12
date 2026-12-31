@@ -705,7 +705,7 @@ static const struct of_device_id gseninf_of_device_id[] = {
 
 static struct platform_driver gseninf_platform_driver = {
 	.probe = seninf_probe,
-	.remove_new = seninf_remove,
+	.remove = seninf_remove,
 	.suspend = seninf_suspend,
 	.resume = seninf_resume,
 	.driver = {

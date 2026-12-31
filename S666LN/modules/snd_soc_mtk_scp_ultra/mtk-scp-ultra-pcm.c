@@ -122,7 +122,7 @@ static struct platform_driver scp_ultra_pcm_driver = {
 		   .of_match_table = scp_ultra_pcm_dt_match,
 	},
 	.probe = scp_ultra_pcm_dev_probe,
-	.remove_new = scp_ultra_pcm_dev_remove,
+	.remove = scp_ultra_pcm_dev_remove,
 };
 
 module_platform_driver(scp_ultra_pcm_driver);

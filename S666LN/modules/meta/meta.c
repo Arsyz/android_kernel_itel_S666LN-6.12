@@ -1481,7 +1481,7 @@ MODULE_DEVICE_TABLE(of, usb_meta_of_match);
 
 static struct platform_driver usb_meta_driver = {
 	.probe = usb_meta_probe,
-	.remove_new = usb_meta_remove,
+	.remove = usb_meta_remove,
 	.driver = {
 		.name = "mtk-usb-meta",
 		.of_match_table = of_match_ptr(usb_meta_of_match),

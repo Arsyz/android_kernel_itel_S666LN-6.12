@@ -259,7 +259,7 @@ static void tinysys_mbox_remove(struct platform_device *pdev)
 
 static struct platform_driver tinysys_mbox_drv = {
 	.probe = tinysys_mbox_probe,
-	.remove_new = tinysys_mbox_remove,
+	.remove = tinysys_mbox_remove,
 	.driver = {
 		.name = "mtk_tinysys_mbox",
 		.of_match_table = tinysys_mbox_of_ids,

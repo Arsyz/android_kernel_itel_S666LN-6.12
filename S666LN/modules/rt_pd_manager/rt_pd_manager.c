@@ -735,7 +735,7 @@ static struct platform_driver rt_pd_manager_driver = {
 		.of_match_table = of_match_ptr(rt_pd_manager_of_match),
 	},
 	.probe = rt_pd_manager_probe,
-	.remove_new = rt_pd_manager_remove,
+	.remove = rt_pd_manager_remove,
 };
 
 static int __init rt_pd_manager_init(void)

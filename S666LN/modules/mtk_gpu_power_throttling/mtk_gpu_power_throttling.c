@@ -197,7 +197,7 @@ static void mtk_gpu_power_throttling_remove(struct platform_device *pdev)
 MODULE_DEVICE_TABLE(of, gpu_power_throttling_of_match);
 static struct platform_driver gpu_power_throttling_driver = {
 	.probe = mtk_gpu_power_throttling_probe,
-	.remove_new = mtk_gpu_power_throttling_remove,
+	.remove = mtk_gpu_power_throttling_remove,
 	.driver = {
 		.name = "mtk-gpu_power_throttling",
 		.of_match_table = gpu_power_throttling_of_match,

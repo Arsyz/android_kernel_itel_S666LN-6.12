@@ -562,7 +562,7 @@ MODULE_DEVICE_TABLE(platform, dummy_gpio_platform_device);
 
 static struct platform_driver dummy_platform_driver = {
 	.probe = dummy_probe,
-	.remove_new = dummy_remove,
+	.remove = dummy_remove,
 	.driver = {
 		.name = DUMMY_NAME,
 		.owner = THIS_MODULE,

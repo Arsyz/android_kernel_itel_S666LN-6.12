@@ -1146,7 +1146,7 @@ MODULE_DEVICE_TABLE(of, trusty_of_match);
 
 static struct platform_driver trusty_virtio_driver = {
 	.probe = trusty_virtio_probe,
-	.remove_new = trusty_virtio_remove,
+	.remove = trusty_virtio_remove,
 	.driver = {
 		   .name = "trusty-virtio",
 		   .owner = THIS_MODULE,
@@ -1163,7 +1163,7 @@ MODULE_DEVICE_TABLE(of, nebula_of_match);
 
 static struct platform_driver nebula_virtio_driver = {
 	.probe = trusty_virtio_probe,
-	.remove_new = trusty_virtio_remove,
+	.remove = trusty_virtio_remove,
 	.driver = {
 		   .name = "nebula-virtio",
 		   .owner = THIS_MODULE,

@@ -366,7 +366,7 @@ MODULE_DEVICE_TABLE(of, mtk_chr_det_of_match);
 
 static struct platform_driver mtk_chr_det_driver = {
 	.probe = mtk_chr_det_probe,
-	.remove_new = mtk_chr_det_remove,
+	.remove = mtk_chr_det_remove,
 	.driver = {
 		.name = "mtk-charger-detection",
 		.of_match_table = mtk_chr_det_of_match,

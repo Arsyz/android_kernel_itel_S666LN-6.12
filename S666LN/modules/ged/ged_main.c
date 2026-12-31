@@ -111,7 +111,7 @@ static const struct of_device_id g_ged_of_match[] = {
 };
 static struct platform_driver g_ged_pdrv = {
 	.probe = ged_pdrv_probe,
-	.remove_new = ged_pdrv_remove,
+	.remove = ged_pdrv_remove,
 	.driver = {
 		.name = "ged",
 		.owner = THIS_MODULE,

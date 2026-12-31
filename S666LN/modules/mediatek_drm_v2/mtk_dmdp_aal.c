@@ -491,7 +491,7 @@ MODULE_DEVICE_TABLE(of, mtk_dmdp_aal_driver_dt_match);
 
 struct platform_driver mtk_dmdp_aal_driver = {
 	.probe = mtk_dmdp_aal_probe,
-	.remove_new = mtk_dmdp_aal_remove,
+	.remove = mtk_dmdp_aal_remove,
 	.driver = {
 
 			.name = "mediatek-dmdp-aal",

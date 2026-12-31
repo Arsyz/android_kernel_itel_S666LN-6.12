@@ -207,7 +207,7 @@ MODULE_DEVICE_TABLE(of, mtk_disp_y2r_driver_dt_match);
 
 struct platform_driver mtk_disp_y2r_driver = {
 	.probe = mtk_disp_y2r_probe,
-	.remove_new = mtk_disp_y2r_remove,
+	.remove = mtk_disp_y2r_remove,
 	.driver = {
 		.name = "mediatek-disp-y2r",
 		.owner = THIS_MODULE,

@@ -404,7 +404,7 @@ static void mt_ssc_pdrv_remove(struct platform_device *pdev)
 }
 static struct platform_driver mt_ssc_pdrv = {
 	.probe = mt_ssc_pdrv_probe,
-	.remove_new = mt_ssc_pdrv_remove,
+	.remove = mt_ssc_pdrv_remove,
 	.driver = {
 		.name = "ssc_dvfs",
 		.owner = THIS_MODULE,

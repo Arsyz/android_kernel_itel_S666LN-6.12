@@ -571,7 +571,7 @@ static struct platform_driver mt6577_auxadc_driver = {
 		.pm = &mt6577_auxadc_pm_ops,
 	},
 	.probe	= mt6577_auxadc_probe,
-	.remove_new	= mt6577_auxadc_remove,
+	.remove	= mt6577_auxadc_remove,
 };
 #if IS_BUILTIN(CONFIG_MEDIATEK_MT6577_AUXADC)
 static int __init mt6577_auxadc_init(void)

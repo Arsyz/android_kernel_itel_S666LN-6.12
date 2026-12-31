@@ -81,7 +81,7 @@ static void scpsys_bring_up_remove(struct platform_device *pdev)
 
 static struct platform_driver scpsys_bring_up = {
 	.probe          = scpsys_bring_up_probe,
-	.remove_new         = scpsys_bring_up_remove,
+	.remove         = scpsys_bring_up_remove,
 	.driver         = {
 		.name   = "scpsys_bring_up",
 		.owner  = THIS_MODULE,

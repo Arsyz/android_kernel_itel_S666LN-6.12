@@ -1893,7 +1893,7 @@ static struct platform_driver ccci_modem_driver = {
 #endif
 		   },
 	.probe = ccci_modem_probe,
-	.remove_new = ccci_modem_remove,
+	.remove = ccci_modem_remove,
 	.shutdown = ccci_modem_shutdown,
 	.suspend = ccci_modem_suspend,
 	.resume = ccci_modem_resume,

@@ -1033,7 +1033,7 @@ MODULE_DEVICE_TABLE(of, mtk_dp_intf_driver_dt_match);
 
 struct platform_driver mtk_dp_intf_driver = {
 	.probe = mtk_dp_intf_probe,
-	.remove_new = mtk_dp_intf_remove,
+	.remove = mtk_dp_intf_remove,
 	.driver = {
 		.name = "mediatek-dp-intf",
 		.owner = THIS_MODULE,

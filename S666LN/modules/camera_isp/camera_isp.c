@@ -7278,7 +7278,7 @@ const struct dev_pm_ops ISP_pm_ops = {
  *
  ******************************************************************************/
 static struct platform_driver IspDriver = {.probe = ISP_probe,
-					   .remove_new = ISP_remove,
+					   .remove = ISP_remove,
 					   .suspend = ISP_suspend,
 					   .resume = ISP_resume,
 					   .driver = {

@@ -5796,7 +5796,7 @@ static struct platform_driver mt6789_afe_pcm_driver = {
 #endif
 	},
 	.probe = mt6789_afe_pcm_dev_probe,
-	.remove_new = mt6789_afe_pcm_dev_remove,
+	.remove = mt6789_afe_pcm_dev_remove,
 };
 
 module_platform_driver(mt6789_afe_pcm_driver);

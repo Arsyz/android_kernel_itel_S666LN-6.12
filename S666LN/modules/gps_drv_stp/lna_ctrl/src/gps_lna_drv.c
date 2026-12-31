@@ -260,7 +260,7 @@ const struct dev_pm_ops gps_lna_drv_pm_ops = {
 
 struct platform_driver gps_lna_dev_drv = {
 	.probe = gps_lna_probe,
-	.remove_new = gps_lna_remove,
+	.remove = gps_lna_remove,
 /* #ifdef CONFIG_PM */
 	.suspend = gps_lna_plat_suspend,
 	.resume = gps_lna_plat_resume,

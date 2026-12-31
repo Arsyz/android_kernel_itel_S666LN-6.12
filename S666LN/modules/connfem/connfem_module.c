@@ -102,7 +102,7 @@ static const struct of_device_id connfem_of_ids[] = {
 
 static struct platform_driver connfem_plat_drv = {
 	.probe = connfem_plat_probe,
-	.remove_new = connfem_plat_remove,
+	.remove = connfem_plat_remove,
 	.driver = {
 		   .name = "mtk_connfem",
 		   .owner = THIS_MODULE,

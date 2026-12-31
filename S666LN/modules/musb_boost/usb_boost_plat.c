@@ -426,7 +426,7 @@ static const struct of_device_id usb_boost_of_match[] = {
 
 MODULE_DEVICE_TABLE(of, usb_boost_of_match);
 static struct platform_driver usb_boost_driver = {
-	.remove_new = usb_boost_remove,
+	.remove = usb_boost_remove,
 	.probe = usb_boost_probe,
 	.driver = {
 		   .name = "mediatek,usb_boost",

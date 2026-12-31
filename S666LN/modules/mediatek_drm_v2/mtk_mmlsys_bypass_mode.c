@@ -240,7 +240,7 @@ MODULE_DEVICE_TABLE(of, mtk_mmlsys_bypass_driver_dt_match);
 
 struct platform_driver mtk_mmlsys_bypass_driver = {
 	.probe = mtk_mmlsys_bypass_probe,
-	.remove_new = mtk_mmlsys_bypass_remove,
+	.remove = mtk_mmlsys_bypass_remove,
 	.driver = {
 		.name = "mediatek-mmlsys-bypass",
 		.owner = THIS_MODULE,

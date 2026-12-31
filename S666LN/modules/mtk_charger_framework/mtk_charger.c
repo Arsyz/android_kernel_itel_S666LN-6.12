@@ -3673,7 +3673,7 @@ struct platform_device mtk_charger_device = {
 
 static struct platform_driver mtk_charger_driver = {
 	.probe = mtk_charger_probe,
-	.remove_new = mtk_charger_remove,
+	.remove = mtk_charger_remove,
 	.shutdown = mtk_charger_shutdown,
 	.driver = {
 		   .name = "charger",

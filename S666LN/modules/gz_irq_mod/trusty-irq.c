@@ -729,7 +729,7 @@ static const struct of_device_id trusty_irq_of_match[] = {
 
 static struct platform_driver trusty_irq_driver = {
 	.probe = trusty_irq_probe,
-	.remove_new = trusty_irq_remove,
+	.remove = trusty_irq_remove,
 	.driver = {
 		   .name = "trusty-irq",
 		   .owner = THIS_MODULE,
@@ -745,7 +745,7 @@ static const struct of_device_id nebula_irq_of_match[] = {
 
 static struct platform_driver nebula_irq_driver = {
 	.probe = trusty_irq_probe,
-	.remove_new = trusty_irq_remove,
+	.remove = trusty_irq_remove,
 	.driver = {
 		   .name = "nebula-irq",
 		   .owner = THIS_MODULE,

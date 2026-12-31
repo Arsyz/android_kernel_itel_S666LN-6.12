@@ -4139,7 +4139,7 @@ static const struct of_device_id mtk_dp_of_match[] = {
 
 struct platform_driver mtk_dp_tx_driver = {
 	.probe = mtk_drm_dp_probe,
-	.remove_new = mtk_drm_dp_remove,
+	.remove = mtk_drm_dp_remove,
 	.driver = {
 		.name = "mediatek-drm-dp",
 		.of_match_table = mtk_dp_of_match,

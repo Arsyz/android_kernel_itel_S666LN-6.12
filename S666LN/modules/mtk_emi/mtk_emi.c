@@ -385,7 +385,7 @@ static void emi_icc_remove(struct platform_device *pdev)
 
 static struct platform_driver emi_icc_driver = {
 	.probe = emi_icc_probe,
-	.remove_new = emi_icc_remove,
+	.remove = emi_icc_remove,
 	.driver = {
 		.name = "mediatek-emi-icc",
 		.sync_state = icc_sync_state,

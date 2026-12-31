@@ -501,7 +501,7 @@ static struct platform_driver speech_usip_mem = {
 		   .of_match_table = usip_dt_match,
 	},
 	.probe = speech_usip_dev_probe,
-	.remove_new = speech_usip_dev_remove,
+	.remove = speech_usip_dev_remove,
 };
 
 static int __init usip_init(void)

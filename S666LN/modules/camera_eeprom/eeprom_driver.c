@@ -420,7 +420,7 @@ static struct platform_device g_platDev = {
 
 static struct platform_driver g_stEEPROM_HW_Driver = {
 	.probe = EEPROM_HW_probe,
-	.remove_new = EEPROM_HW_remove,
+	.remove = EEPROM_HW_remove,
 	.driver = {
 		   .name = CAM_CAL_DRV_NAME,
 		   .owner = THIS_MODULE,

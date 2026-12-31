@@ -628,7 +628,7 @@ static struct platform_driver mtk_ctd_driver = {
 		.of_match_table = of_match_ptr(mtk_ctd_of_id),
 	},
 	.probe = mtk_ctd_probe,
-	.remove_new = mtk_ctd_remove,
+	.remove = mtk_ctd_remove,
 };
 
 static int __init mtk_ctd_init(void)

@@ -1389,7 +1389,7 @@ MODULE_DEVICE_TABLE(of, mml_aal_driver_dt_match);
 
 struct platform_driver mml_aal_driver = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mediatek-mml-aal",
 		.owner = THIS_MODULE,

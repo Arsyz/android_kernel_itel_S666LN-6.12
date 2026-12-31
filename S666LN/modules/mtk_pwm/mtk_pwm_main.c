@@ -1979,7 +1979,7 @@ static const struct of_device_id pwm_of_match[] = {
 
 struct platform_driver pwm_plat_driver = {
 	.probe = mt_pwm_probe,
-	.remove_new = mt_pwm_remove,
+	.remove = mt_pwm_remove,
 	.shutdown = mt_pwm_shutdown,
 	.driver = {
 		.name = "mt-pwm",

@@ -563,7 +563,7 @@ static const struct of_device_id endoscope_dt_match[] = {
 
 static struct platform_driver endoscope_driver = {
 	.probe	= endoscope_probe,
-	.remove_new  = endoscope_remove,
+	.remove  = endoscope_remove,
 	.driver    = {
 		.name       = "endoscope_Driver",
 		.of_match_table = of_match_ptr(endoscope_dt_match),
@@ -3057,7 +3057,7 @@ EXPORT_SYMBOL(accdet_eint_func_extern);
 //prize added by huangjiwu, headset support, 20190111-end
 static struct platform_driver accdet_driver = {
 	.probe = mt6358_accdet_probe,
-	.remove_new = mt6358_accdet_remove,
+	.remove = mt6358_accdet_remove,
 	.driver = {
 		.name = "pmic-codec-accdet",
 		.of_match_table = accdet_of_match,

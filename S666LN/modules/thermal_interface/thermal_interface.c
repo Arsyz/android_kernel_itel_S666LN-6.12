@@ -1210,7 +1210,7 @@ static void therm_intf_remove(struct platform_device *pdev)
 
 static struct platform_driver therm_intf_driver = {
 	.probe = therm_intf_probe,
-	.remove_new = therm_intf_remove,
+	.remove = therm_intf_remove,
 	.driver = {
 		.name = "mtk-thermal-interface",
 		.of_match_table = therm_intf_of_match,

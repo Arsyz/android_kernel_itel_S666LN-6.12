@@ -618,7 +618,7 @@ static const struct dev_pm_ops mtk_vcodec_enc_pm_ops = {
 
 static struct platform_driver mtk_vcodec_enc_driver = {
 	.probe  = mtk_vcodec_enc_probe,
-	.remove_new = mtk_vcodec_enc_remove,
+	.remove = mtk_vcodec_enc_remove,
 	.driver = {
 		.name   = MTK_VCODEC_ENC_NAME,
 		.pm = &mtk_vcodec_enc_pm_ops,

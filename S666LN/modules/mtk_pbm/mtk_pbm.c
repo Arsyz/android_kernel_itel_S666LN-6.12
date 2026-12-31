@@ -1037,7 +1037,7 @@ MODULE_DEVICE_TABLE(of, pbm_of_match);
 
 static struct platform_driver pbm_driver = {
 	.probe = pbm_probe,
-	.remove_new = pbm_remove,
+	.remove = pbm_remove,
 	.driver = {
 		.name = "mtk-power_budget_management",
 		.of_match_table = pbm_of_match,

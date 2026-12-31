@@ -576,7 +576,7 @@ static void tfa_debug_remove(struct platform_device *pdev)
 
 static struct platform_driver tfa_debug_driver_probe = {
 	.probe = tfa_debug_probe,
-	.remove_new = tfa_debug_remove,
+	.remove = tfa_debug_remove,
 	.driver = {
 		.name = "tfa_debug",
 		.owner = THIS_MODULE,

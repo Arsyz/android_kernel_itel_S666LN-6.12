@@ -4485,7 +4485,7 @@ MODULE_DEVICE_TABLE(of, lvts_of_match);
 /*==================================================*/
 static struct platform_driver soc_temp_lvts = {
 	.probe = lvts_probe,
-	.remove_new = lvts_remove,
+	.remove = lvts_remove,
 	.driver = {
 		.name = "mtk-soc-temp-lvts",
 		.of_match_table = lvts_of_match,

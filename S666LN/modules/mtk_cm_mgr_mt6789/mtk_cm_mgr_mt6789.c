@@ -428,7 +428,7 @@ static const struct platform_device_id platform_cm_mgr_id_table[] = {
 
 static struct platform_driver mtk_platform_cm_mgr_driver = {
 	.probe = platform_cm_mgr_probe,
-	.remove_new	= platform_cm_mgr_remove,
+	.remove	= platform_cm_mgr_remove,
 	.driver = {
 		.name = "mt6789-cm_mgr",
 		.owner = THIS_MODULE,

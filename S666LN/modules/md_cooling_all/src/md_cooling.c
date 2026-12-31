@@ -486,7 +486,7 @@ static void md_cooling_remove(struct platform_device *pdev)
 
 static struct platform_driver md_cooling_driver = {
 	.probe = md_cooling_probe,
-	.remove_new = md_cooling_remove,
+	.remove = md_cooling_remove,
 	.driver = {
 		.name = "mtk-md-cooling",
 		.of_match_table = md_cooling_of_match,

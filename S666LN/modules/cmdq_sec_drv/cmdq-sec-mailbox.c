@@ -1864,7 +1864,7 @@ static void cmdq_sec_remove(struct platform_device *pdev)
 
 static struct platform_driver cmdq_sec_drv = {
 	.probe = cmdq_sec_probe,
-	.remove_new = cmdq_sec_remove,
+	.remove = cmdq_sec_remove,
 	.driver = {
 		.name = CMDQ_SEC_DRV_NAME,
 		.pm = &cmdq_sec_pm_ops,

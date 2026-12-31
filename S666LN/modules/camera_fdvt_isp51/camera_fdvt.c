@@ -4772,7 +4772,7 @@ const struct dev_pm_ops FDVT_pm_ops = {
  *****************************************************************************/
 static struct platform_driver FDVTDriver = {
 	.probe = FDVT_probe,
-	.remove_new = FDVT_remove,
+	.remove = FDVT_remove,
 	.suspend = FDVT_suspend,
 	.resume = FDVT_resume,
 	.driver = {

@@ -660,7 +660,7 @@ static const struct of_device_id mtk_disp_postmask_driver_dt_match[] = {
 
 struct platform_driver mtk_disp_postmask_driver = {
 	.probe = mtk_disp_postmask_probe,
-	.remove_new = mtk_disp_postmask_remove,
+	.remove = mtk_disp_postmask_remove,
 	.driver = {
 
 			.name = "mediatek-disp-postmask",

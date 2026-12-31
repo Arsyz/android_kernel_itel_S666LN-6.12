@@ -632,7 +632,7 @@ static const struct of_device_id kpd_of_match[] = {
 
 static struct platform_driver kpd_pdrv = {
 	.probe = kpd_pdrv_probe,
-	.remove_new = kpd_pdrv_remove,
+	.remove = kpd_pdrv_remove,
 	.suspend = kpd_pdrv_suspend,
 	.resume = kpd_pdrv_resume,
 	.driver = {

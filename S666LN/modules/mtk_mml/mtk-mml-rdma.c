@@ -1878,7 +1878,7 @@ MODULE_DEVICE_TABLE(of, mml_rdma_driver_dt_match);
 
 struct platform_driver mml_rdma_driver = {
 	.probe = probe,
-	.remove_new = remove,
+	.remove = remove,
 	.driver = {
 		.name = "mediatek-mml-rdma",
 		.owner = THIS_MODULE,

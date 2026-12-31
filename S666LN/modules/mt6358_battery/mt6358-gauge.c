@@ -4298,7 +4298,7 @@ MODULE_DEVICE_TABLE(of, mt6358_gauge_of_match);
 
 static struct platform_driver mt6358_gauge_driver = {
 	.probe = mt6358_gauge_probe,
-	.remove_new = mt6358_gauge_remove,
+	.remove = mt6358_gauge_remove,
 	.shutdown = mt6358_gauge_shutdown,
 	.suspend = mt6358_gauge_suspend,
 	.resume = mt6358_gauge_resume,

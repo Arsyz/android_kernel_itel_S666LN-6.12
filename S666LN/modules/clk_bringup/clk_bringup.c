@@ -96,7 +96,7 @@ static void bring_up_remove(struct platform_device *pdev)
 
 static struct platform_driver bring_up = {
 	.probe		= bring_up_probe,
-	.remove_new		= bring_up_remove,
+	.remove		= bring_up_remove,
 	.driver		= {
 		.name	= "bring_up",
 		.owner	= THIS_MODULE,

@@ -3,6 +3,7 @@
  * Copyright (c) 2021 MediaTek Inc.
  */
 
+#include <drm/drm_print.h>
 #include <drm/drm_gem.h>
 #include "X6837_log.h"
 MODULE_IMPORT_NS("DMA_BUF");

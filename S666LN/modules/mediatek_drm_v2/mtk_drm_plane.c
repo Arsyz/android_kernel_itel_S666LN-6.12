@@ -3,6 +3,7 @@
  * Copyright (c) 2021 MediaTek Inc.
  */
 
+#include <drm/drm_print.h>
 #include <drm/drm_framebuffer.h>
 
 #include <linux/moduleparam.h>

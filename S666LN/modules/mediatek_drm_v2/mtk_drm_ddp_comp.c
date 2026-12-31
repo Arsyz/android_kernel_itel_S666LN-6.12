@@ -3,6 +3,7 @@
  * Copyright (c) 2021 MediaTek Inc.
  */
 
+#include <drm/drm_print.h>
 #include <linux/clk.h>
 #include <drivers/misc/mediatek/smi/mtk-smi-larb.h>
 #include <linux/iopoll.h>

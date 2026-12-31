@@ -7,7 +7,7 @@
 #include <platform/mtk_platform_common.h>
 #include <backend/gpu/mali_kbase_pm_internal.h>
 #include <backend/gpu/mali_kbase_pm_defs.h>
-#include "governor.h"
+#include <linux/devfreq-governor.h>
 #include "mtk_gpu_devfreq_governor.h"
 #include <mtk_gpufreq.h>
 

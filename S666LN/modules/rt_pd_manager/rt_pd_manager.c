@@ -10,6 +10,7 @@
 #include <linux/power_supply.h>
 #include <linux/usb/typec.h>
 #include <linux/usb/typec_mux.h>
+#include <drivers/usb/typec/class.h>
 
 #include "inc/tcpci_typec.h"
 //prize add by lipengpeng 20220530 start
@@ -20,27 +21,6 @@
 #endif /* CONFIG_MTK_CHARGER */
 
 #define RT_PD_MANAGER_VERSION	"1.0.8"
-
-struct typec_port {
-	unsigned int			id;
-	struct device			dev;
-	struct ida			mode_ids;
-
-	int				prefer_role;
-	enum typec_data_role		data_role;
-	enum typec_role			pwr_role;
-	enum typec_role			vconn_role;
-	enum typec_pwr_opmode		pwr_opmode;
-	enum typec_port_type		port_type;
-	struct mutex			port_type_lock;
-
-	enum typec_orientation		orientation;
-	struct typec_switch		*sw;
-	struct typec_mux		*mux;
-
-	const struct typec_capability	*cap;
-	const struct typec_operations   *ops;
-};
 
 struct rt_pd_manager_data {
 	struct device *dev;

@@ -450,7 +450,7 @@ void aee_show_regs(struct pt_regs *regs)
 	pr_info("sp : %016llx\n", sp);
 
 	if (system_uses_irq_prio_masking())
-		pr_info("pmr_save: %08llx\n", regs->pmr_save);
+		pr_info("pmr: %08x\n", regs->pmr);
 
 	i = top_reg;
 
@@ -604,7 +604,7 @@ static void print_cfs_rq_at_AEE(struct seq_file *m, int cpu, struct cfs_rq *cfs_
 	SEQ_printf_at_AEE(m, "cfs_rq[%d]:%s\n", cpu, task_group_path(cfs_rq->tg));
 
 	SEQ_printf_at_AEE(m, "  .%-30s: %d\n",
-			"nr_running", cfs_rq->nr_running);
+			"nr_running", cfs_rq->nr_queued);
 	SEQ_printf_at_AEE(m, "  .%-30s: %ld\n", "load", cfs_rq->load.weight);
 	SEQ_printf_at_AEE(m, "  .%-30s: %lu\n", "load_avg",
 			cfs_rq->avg.load_avg);

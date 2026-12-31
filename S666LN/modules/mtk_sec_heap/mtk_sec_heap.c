@@ -881,24 +881,43 @@ static int mtk_sec_heap_dma_buf_get_flags(struct dma_buf *dmabuf, unsigned long 
 	return 0;
 }
 
+static struct sg_table *
+mtk_sec_heap_region_map_cached(struct dma_buf_attachment *attachment,
+	enum dma_data_direction direction)
+{
+	return heap_map_cached(attachment, direction, mtk_sec_heap_region_map_dma_buf);
+}
+
+static struct sg_table *
+mtk_sec_heap_page_map_cached(struct dma_buf_attachment *attachment,
+	enum dma_data_direction direction)
+{
+	return heap_map_cached(attachment, direction, mtk_sec_heap_page_map_dma_buf);
+}
+
+static void mtk_sec_heap_detach_cached(struct dma_buf *dmabuf,
+	struct dma_buf_attachment *attachment)
+{
+	heap_release_cached(dmabuf, attachment, mtk_sec_heap_unmap_dma_buf);
+	mtk_sec_heap_detach(dmabuf, attachment);
+}
+
 static const struct dma_buf_ops sec_buf_region_ops = {
 	/* one attachment can only map once */
-	.cache_sgt_mapping = 1,
 	.attach = mtk_sec_heap_attach,
-	.detach = mtk_sec_heap_detach,
-	.map_dma_buf = mtk_sec_heap_region_map_dma_buf,
-	.unmap_dma_buf = mtk_sec_heap_unmap_dma_buf,
+	.detach = mtk_sec_heap_detach_cached,
+	.map_dma_buf = mtk_sec_heap_region_map_cached,
+	.unmap_dma_buf = heap_unmap_cached,
 	.release = tmem_region_free,
 	.get_flags = mtk_sec_heap_dma_buf_get_flags,
 };
 
 static const struct dma_buf_ops sec_buf_page_ops = {
 	/* one attachment can only map once */
-	.cache_sgt_mapping = 1,
 	.attach = mtk_sec_heap_attach,
-	.detach = mtk_sec_heap_detach,
-	.map_dma_buf = mtk_sec_heap_page_map_dma_buf,
-	.unmap_dma_buf = mtk_sec_heap_unmap_dma_buf,
+	.detach = mtk_sec_heap_detach_cached,
+	.map_dma_buf = mtk_sec_heap_page_map_cached,
+	.unmap_dma_buf = heap_unmap_cached,
 	.release = tmem_page_free,
 	.get_flags = mtk_sec_heap_dma_buf_get_flags,
 };

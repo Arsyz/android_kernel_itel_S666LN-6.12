@@ -59,7 +59,64 @@ struct dma_heap_attachment {
 	bool mapped;
 
 	bool uncached;
+
+	/* mapping kept until detach, see heap_map_cached() */
+	struct sg_table *cached_sgt;
+	enum dma_data_direction cached_dir;
 };
+
+/*
+ * The 6.18 dma-buf core dropped dma_buf_ops.cache_sgt_mapping, which the MTK
+ * importers rely on: an attachment is mapped once and stays mapped until it is
+ * detached, so that unmap does not invalidate the caches of a buffer still in
+ * use. Map and unmap are called with the reservation lock held.
+ */
+static inline struct sg_table *
+heap_map_cached(struct dma_buf_attachment *attachment,
+		enum dma_data_direction direction,
+		struct sg_table *(*map)(struct dma_buf_attachment *,
+					enum dma_data_direction))
+{
+	struct dma_heap_attachment *a = attachment->priv;
+	struct sg_table *sgt;
+
+	if (a->cached_sgt) {
+		if (a->cached_dir != direction &&
+		    a->cached_dir != DMA_BIDIRECTIONAL)
+			return ERR_PTR(-EBUSY);
+		return a->cached_sgt;
+	}
+
+	sgt = map(attachment, direction);
+	if (!IS_ERR_OR_NULL(sgt)) {
+		a->cached_sgt = sgt;
+		a->cached_dir = direction;
+	}
+	return sgt;
+}
+
+static inline void heap_unmap_cached(struct dma_buf_attachment *attachment,
+				     struct sg_table *table,
+				     enum dma_data_direction direction)
+{
+	/* the mapping is released by heap_release_cached() on detach */
+}
+
+static inline void
+heap_release_cached(struct dma_buf *dmabuf,
+		    struct dma_buf_attachment *attachment,
+		    void (*unmap)(struct dma_buf_attachment *,
+				  struct sg_table *, enum dma_data_direction))
+{
+	struct dma_heap_attachment *a = attachment->priv;
+
+	dma_resv_lock(dmabuf->resv, NULL);
+	if (a->cached_sgt) {
+		unmap(attachment, a->cached_sgt, a->cached_dir);
+		a->cached_sgt = NULL;
+	}
+	dma_resv_unlock(dmabuf->resv);
+}
 
 struct mtk_heap_dev_info {
 	struct device           *dev;

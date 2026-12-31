@@ -44,7 +44,9 @@
 static char aw_ram_name[][AW_NAME_MAX] = {
 	{"aw862x_haptic.bin"},
 	{"aw862xx_haptic.bin"},
+	[AW8622X_RS4_RAM_FILE] = {"aw8622x_haptic.bin"},
 };
+MODULE_FIRMWARE("aw8622x_haptic.bin");
 
 static char aw_rtp_name[][AW_NAME_MAX] = {
 	{"haptic_nv_rtp_osc_24K_5s.bin"},
@@ -892,6 +894,22 @@ static int ram_config(struct aw_haptic *aw_haptic, int duration)
 	if (ret < 0)
 		return ret;
 
+	/* RS4 AIDL perform(): duration=1, seq[0..1], then activate.
+	 * Do not replace the selected click/tick pair with the duration preset.
+	 */
+	if (aw_haptic->ram_file_num == AW8622X_RS4_RAM_FILE &&
+	    duration == 1 && aw_haptic->effect_seq[0]) {
+		unsigned int i;
+
+		aw_haptic->activate_mode = AW_RAM_MODE;
+		for (i = 0; i < ARRAY_SIZE(aw_haptic->effect_seq); i++) {
+			aw_haptic->func->set_wav_seq(aw_haptic, i, aw_haptic->effect_seq[i]);
+			aw_haptic->func->set_wav_loop(aw_haptic, i, 0);
+		}
+		aw_haptic->func->set_wav_seq(aw_haptic, i, 0);
+		return 0;
+	}
+
 	if ((duration > 0) && (duration < aw_haptic->info.duration_time[0])) {
 		wavseq = 3;
 		aw_haptic->activate_mode = AW_RAM_MODE;
@@ -1501,7 +1519,10 @@ static ssize_t duration_store(struct device *dev, struct device_attribute *attr,
 	if (val <= 0)
 		return count;
 
+	mutex_lock(&aw_haptic->lock);
 	aw_haptic->duration = val;
+	memset(aw_haptic->effect_seq, 0, sizeof(aw_haptic->effect_seq));
+	mutex_unlock(&aw_haptic->lock);
 	aw_info("duration=%d", aw_haptic->duration);
 
 	return count;
@@ -1680,6 +1701,8 @@ static ssize_t seq_store(struct device *dev, struct device_attribute *attr, cons
 
 		mutex_lock(&aw_haptic->lock);
 		aw_haptic->seq[databuf[0]] = (uint8_t)databuf[1];
+		if (databuf[0] < ARRAY_SIZE(aw_haptic->effect_seq))
+			aw_haptic->effect_seq[databuf[0]] = databuf[1];
 		aw_haptic->func->set_wav_seq(aw_haptic, (uint8_t)databuf[0],
 					     aw_haptic->seq[databuf[0]]);
 		mutex_unlock(&aw_haptic->lock);
@@ -2477,9 +2500,9 @@ static ssize_t dual_activate_store(struct device *dev, struct device_attribute *
 }
 #endif
 
-static char *X6837_vib_name = "aw_vibrator";
-module_param_named(vib_name, X6837_vib_name, charp, 0444);
-MODULE_PARM_DESC(vib_name, "LED class device name (aw_vibrator for the stock HAL, vibrator for libhardware)");
+static char *vib_name = "vibrator_single";
+module_param(vib_name, charp, 0444);
+MODULE_PARM_DESC(vib_name, "LED class device name used by the RS4 vibrator HAL");
 
 static DEVICE_ATTR_RW(state);
 static DEVICE_ATTR_RW(reg);
@@ -3255,7 +3278,7 @@ static int vibrator_init(struct aw_haptic *aw_haptic)
 	if (!ret)
 		aw_haptic->vib_dev.name = "vibrator_r";
 #else
-	aw_haptic->vib_dev.name = "aw_vibrator";  /* HAL opens /sys/class/leds/aw_vibrator; stock genfscon labels this name */
+	aw_haptic->vib_dev.name = vib_name;
 #endif
 	aw_haptic->vib_dev.get_time = vibrator_get_time;
 	aw_haptic->vib_dev.enable = vibrator_enable;
@@ -3275,7 +3298,7 @@ static int vibrator_init(struct aw_haptic *aw_haptic)
 	if (!ret)
 		aw_haptic->vib_dev.name = "vibrator_r";
 #else
-	aw_haptic->vib_dev.name = X6837_vib_name;
+	aw_haptic->vib_dev.name = vib_name;
 #endif
 	aw_haptic->vib_dev.brightness_get = brightness_get;
 	aw_haptic->vib_dev.brightness_set = brightness_set;

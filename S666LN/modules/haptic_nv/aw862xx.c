@@ -484,8 +484,10 @@ static void aw862xx_misc_para_init(struct aw_haptic *aw_haptic)
 					 aw_haptic->info.d2s_gain);
 	}
 
-	aw_haptic->info.cont_drv2_lvl = AW862XX_DRV2_LVL_FORMULA(aw_haptic->info.f0_pre,
-								 aw_haptic->info.lra_vrms);
+	if (aw_haptic->info.lra_vrms)
+		aw_haptic->info.cont_drv2_lvl =
+			AW862XX_DRV2_LVL_FORMULA(aw_haptic->info.f0_pre,
+						 aw_haptic->info.lra_vrms);
 	aw_info("lra_vrms=%u, cont_drv2_lvl=0x%02X", aw_haptic->info.lra_vrms,
 		aw_haptic->info.cont_drv2_lvl);
 	if (aw_haptic->info.cont_drv2_lvl > AW862XX_DRV2_LVL_MAX) {
@@ -964,72 +966,107 @@ static void aw862xx_trig_init(struct aw_haptic *aw_haptic)
 	}
 }
 
+/* RS4 LK supplies a per-device six-bit trim, sometimes only in bootargs. */
+static void aw8622x_read_trim(struct aw_haptic_dts_info *info)
+{
+	struct device_node *chosen;
+	const char *args, *p;
+	unsigned int trim;
+
+	if (info->lk_f0_cali && info->lk_f0_cali <= 0x3f)
+		return;
+	info->lk_f0_cali = 0;
+	chosen = of_find_node_by_path("/chosen");
+	if (!chosen)
+		return;
+	if (!of_property_read_string(chosen, "bootargs", &args)) {
+		p = strstr(args, "aw8622x_lk_f0_cali=");
+		if (p && (p == args || p[-1] == ' ') &&
+		    sscanf(p, "aw8622x_lk_f0_cali=%x", &trim) == 1 && trim <= 0x3f)
+			info->lk_f0_cali = trim;
+	}
+	of_node_put(chosen);
+}
+
 static void aw862xx_parse_dts(struct aw_haptic *aw_haptic, struct device_node *np)
 {
 	uint32_t duration_time[3];
 	uint32_t trig_config_temp[21];
 	uint32_t val = 0;
+	bool rs4 = of_find_property(np, "aw8622x_vib_f0_pre", NULL) &&
+		(aw_haptic->name == AW86223 || aw_haptic->name == AW86224 ||
+		 aw_haptic->name == AW86225);
+
+#define VIB_PROP(key) (rs4 ? "aw8622x_vib_" key : "aw862xx_vib_" key)
 
 	val = of_property_read_u32(np, "aw862xx_gain_bypass", &aw_haptic->info.gain_bypass);
 	if (val != 0)
 		aw_info("aw862xx_gain_bypass not found");
-	val = of_property_read_u32(np, "aw862xx_vib_lk_f0_cali", &aw_haptic->info.lk_f0_cali);
+	val = of_property_read_u32(np, VIB_PROP("lk_f0_cali"), &aw_haptic->info.lk_f0_cali);
 	if (val != 0)
 		aw_info("aw862xx_vib_lk_f0_cali not found");
-	val = of_property_read_u32(np, "aw862xx_vib_mode", &aw_haptic->info.mode);
+	if (rs4) {
+		aw_haptic->ram_file_num = AW8622X_RS4_RAM_FILE;
+		aw8622x_read_trim(&aw_haptic->info);
+		/* Legacy DT supplies the drive level directly instead of LRA VRMS. */
+		of_property_read_u32(np, VIB_PROP("cont_drv2_lvl"),
+				     &aw_haptic->info.cont_drv2_lvl);
+	}
+	val = of_property_read_u32(np, VIB_PROP("mode"), &aw_haptic->info.mode);
 	if (val != 0)
 		aw_info("aw862xx_vib_mode not found");
-	val = of_property_read_u32(np, "aw862xx_vib_f0_pre", &aw_haptic->info.f0_pre);
+	val = of_property_read_u32(np, VIB_PROP("f0_pre"), &aw_haptic->info.f0_pre);
 	if (val != 0)
 		aw_info("vib_f0_pre not found");
-	val = of_property_read_u32(np, "aw862xx_vib_f0_cali_percen",
+	val = of_property_read_u32(np, VIB_PROP("f0_cali_percen"),
 				   &aw_haptic->info.f0_cali_percent);
 	if (val != 0)
 		aw_info("vib_f0_cali_percent not found");
-	val = of_property_read_u32(np, "aw862xx_vib_cont_drv1_lvl", &aw_haptic->info.cont_drv1_lvl);
+	val = of_property_read_u32(np, VIB_PROP("cont_drv1_lvl"), &aw_haptic->info.cont_drv1_lvl);
 	if (val != 0)
 		aw_info("vib_cont_drv1_lvl not found");
-	val = of_property_read_u32(np, "aw862xx_vib_lra_vrms", &aw_haptic->info.lra_vrms);
+	val = of_property_read_u32(np, VIB_PROP("lra_vrms"), &aw_haptic->info.lra_vrms);
 	if (val != 0)
 		aw_info("vib_cont_lra_vrms not found");
-	val = of_property_read_u32(np, "aw862xx_vib_cont_brk_time", &aw_haptic->info.cont_brk_time);
+	val = of_property_read_u32(np, VIB_PROP("cont_brk_time"), &aw_haptic->info.cont_brk_time);
 	if (val != 0)
 		aw_info("vib_cont_brk_time not found");
-	val = of_property_read_u32(np, "aw862xx_vib_cont_brk_gain", &aw_haptic->info.cont_brk_gain);
+	val = of_property_read_u32(np, VIB_PROP("cont_brk_gain"), &aw_haptic->info.cont_brk_gain);
 	if (val != 0)
 		aw_info("vib_cont_brk_gain not found");
-	val = of_property_read_u32(np, "aw862xx_vib_cont_drv1_time",
+	val = of_property_read_u32(np, VIB_PROP("cont_drv1_time"),
 				   &aw_haptic->info.cont_drv1_time);
 	if (val != 0)
 		aw_info("vib_cont_drv1_time not found");
-	val = of_property_read_u32(np, "aw862xx_vib_cont_drv2_time",
+	val = of_property_read_u32(np, VIB_PROP("cont_drv2_time"),
 				   &aw_haptic->info.cont_drv2_time);
 	if (val != 0)
 		aw_info("vib_cont_drv2_time not found");
-	val = of_property_read_u32(np, "aw862xx_vib_cont_track_margin",
+	val = of_property_read_u32(np, VIB_PROP("cont_track_margin"),
 				   &aw_haptic->info.cont_track_margin);
 	if (val != 0)
 		aw_info("vib_cont_track_margin not found");
-	val = of_property_read_u32(np, "aw862xx_vib_d2s_gain", &aw_haptic->info.d2s_gain);
+	val = of_property_read_u32(np, VIB_PROP("d2s_gain"), &aw_haptic->info.d2s_gain);
 	if (val != 0)
 		aw_info("vib_d2s_gain not found");
-	val = of_property_read_u32_array(np, "aw862xx_vib_trig_config", trig_config_temp,
+	val = of_property_read_u32_array(np, VIB_PROP("trig_config"), trig_config_temp,
 					 ARRAY_SIZE(trig_config_temp));
 	if (val != 0)
 		aw_info("vib_trig_config not found");
 	else
 		memcpy(aw_haptic->info.trig_cfg, trig_config_temp, sizeof(trig_config_temp));
-	val = of_property_read_u32_array(np, "aw862xx_vib_duration_time", duration_time,
+	val = of_property_read_u32_array(np, VIB_PROP("duration_time"), duration_time,
 					 ARRAY_SIZE(duration_time));
 	if (val != 0)
 		aw_info("aw862xx_duration_time not found");
 	else
 		memcpy(aw_haptic->info.duration_time, duration_time, sizeof(duration_time));
 	aw_haptic->info.is_enabled_track_en =
-		of_property_read_bool(np, "aw862xx_vib_is_enabled_track_en");
+		of_property_read_bool(np, VIB_PROP("is_enabled_track_en"));
 	aw_info("aw_haptic->info.is_enabled_track_en = %d", aw_haptic->info.is_enabled_track_en);
 	aw_haptic->info.is_enabled_auto_brk =
-		of_property_read_bool(np, "aw862xx_vib_is_enabled_auto_brk");
+		of_property_read_bool(np, VIB_PROP("is_enabled_auto_brk"));
+#undef VIB_PROP
 	aw_info("aw_haptic->info.is_enabled_auto_brk = %d",
 					aw_haptic->info.is_enabled_auto_brk);
 }

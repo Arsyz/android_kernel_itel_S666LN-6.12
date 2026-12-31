@@ -69,6 +69,26 @@ static int log_level = 1;
 module_param(log_level, int, 0644);
 MODULE_PARM_DESC(log_level, "pe50 log level");
 
+/*
+ * RS4: 3200 mA is the DT limit above 4.2 V and the highest input current tested
+ * on the single pump (26.8 W into the battery). The DT allows 4000 mA below
+ * 4.2 V, open for testing.
+ */
+#define PE50_RFC_INPUT_MIN_MA	1000U
+#define PE50_RFC_INPUT_MAX_MA	4000U
+static unsigned int rfc_input_limit_ma = 3200;
+module_param(rfc_input_limit_ma, uint, 0644);
+MODULE_PARM_DESC(rfc_input_limit_ma, "single-pump RFC input limit in mA (1000-4000)");
+
+/* Single-pump RFC: larger voltage steps while far below the current limit */
+#define PE50_RFC_INIT_STEPS	3U
+#define PE50_RFC_SS_STEPS	2U
+#define PE50_RFC_SS_MARGIN_MA	400U
+#define PE50_RFC_SS_MARGIN_MV	100U
+static bool rfc_fast_ramp = true;
+module_param(rfc_fast_ramp, bool, 0644);
+MODULE_PARM_DESC(rfc_fast_ramp, "use larger voltage steps when starting single-pump RFC");
+
 static bool pe50_lcd_on;
 static bool lcd_on_state;
 static int lcd_on_time_limit;
@@ -167,7 +187,7 @@ static int pe50_get_prop(struct chg_alg_device *alg, enum chg_alg_props s, int *
 {
 	struct pe50_algo_info *info = alg->driver_data;
 	struct pe50_algo_data *data = info->data;
-	struct prop_ta_classdev *rfc_ta = prop_ta_device_get_by_name("rfc_ta");
+	struct prop_ta_classdev *rfc_ta;
 	struct pe50_hal *hal;
 	union power_supply_propval prop = {};
 	struct adapter_status sta = {};
@@ -209,7 +229,10 @@ static int pe50_get_prop(struct chg_alg_device *alg, enum chg_alg_props s, int *
 		*value = data->algo_num;
 		break;
 	case PE50_PROP_PPS_MAX_W:
+		rfc_ta = prop_ta_device_get_by_name("rfc_ta");
 		ret = prop_ta_device_get_power_limit(rfc_ta, value);
+		if (rfc_ta)
+			put_device(rfc_ta->dev);
 		if (ret < 0)
 			*value = -1;
 		break;
@@ -728,6 +751,45 @@ static u32 pe50_get_ita_pwr_lmt_by_vta(struct pe50_algo_info *info, u32 vta)
 	return min(ita, data->ita_lmt);
 }
 
+/*
+ * During RFC soft start a stopped converter looks like spare input current.
+ * Verify switching before increasing voltage, but leave the initial VBUS
+ * alignment (before the pump is enabled) and downward steps alone.
+ */
+static int pe50_check_rfc_pump(struct pe50_algo_data *data, u32 vta)
+{
+	union power_supply_propval status = {};
+	struct power_supply *psy;
+	int ret, i;
+
+	if (data->algo_num != PE50_ALGO_NUM_RFC || vta <= data->vta_setting ||
+	    (data->state != PE50_ALGO_SS_DVCHG && data->state != PE50_ALGO_CC_CV))
+		return 0;
+	if (!data->is_dvchg_en[PE50_DVCHG_MASTER])
+		return -EIO;
+
+	psy = power_supply_get_by_name("primary_dvchg");
+	if (!psy)
+		return -ENODEV;
+	for (i = 0; i < 2; i++) {
+		if (i)
+			msleep(25);
+		ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_STATUS, &status);
+		if (!ret && status.intval == POWER_SUPPLY_STATUS_CHARGING)
+			break;
+		if (!ret)
+			ret = -EIO;
+	}
+	power_supply_put(psy);
+	return ret;
+}
+
+static bool pe50_rfc_fast_ramp(struct pe50_algo_data *data)
+{
+	return READ_ONCE(rfc_fast_ramp) && data->algo_num == PE50_ALGO_NUM_RFC &&
+	       !data->is_dvchg_exist[PE50_DVCHG_SLAVE];
+}
+
 static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 {
 	struct pe50_algo_desc *desc = info->desc;
@@ -735,6 +797,7 @@ static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 	struct pe50_ta_auth_data *auth = &data->ta_auth_data;
 	struct pe50_stop_info sinfo = { .hardreset = false, .reset_ta = true };
 	u32 vbus = 0, ita_meas = 0, prev_ita_meas = 0, pwr_lmt, diff, vta_lmt, ita_chk;
+	u32 ss_step = auth->vta_step * (pe50_rfc_fast_ramp(data) ? PE50_RFC_SS_STEPS : 1);
 	int vbat = 0, ret;
 
 	if (data->vta_setting == vta && data->ita_setting == ita)
@@ -814,12 +877,20 @@ static int pe50_set_ta_cap_cv(struct pe50_algo_info *info, u32 vta, u32 ita)
 			return 0;
 		}
 
+		ret = pe50_check_rfc_pump(data, vta);
+		if (ret || (data->algo_num == PE50_ALGO_NUM_RFC &&
+			    (atomic_read(&data->stop_algo) || pe50_is_hwerr_notified(info)))) {
+			PE50_ERR("abort CV step %u->%u mV, ibus=%u mA, pump check=%d\n",
+				 data->vta_setting, vta, prev_ita_meas, ret);
+			pe50_stop(info, &sinfo);
+			return -EIO;
+		}
 		ret = pe50_hal_set_ta_cap(info->alg, vta, ita);
 		if (ret < 0) {
 			PE50_ERR("set ta cap fail(%d)\n", ret);
 			return ret;
 		}
-		if (auth->vta_step < diff || data->state != PE50_ALGO_SS_DVCHG)
+		if (ss_step < diff || data->state != PE50_ALGO_SS_DVCHG)
 			msleep(desc->ta_blanking);
 
 		if (!auth->support_meas_cap) {
@@ -2487,7 +2558,7 @@ static int pe50_algo_init_with_ta_cv(struct pe50_algo_info *info, bool *err)
 	struct pe50_hal *hal = info->alg->driver_hal_data;
 	u64 vta_sum = 0, vbus_sum = 0, ita_sum = 0, vbat_sum = 0;
 	int vbus = 0, vout = 0, vbat = 0, cnt, ret;
-	u32 vta, vta_avg, vbus_avg, ita_avg;
+	u32 vta, vta_avg, vbus_avg, ita_avg, steps;
 	bool lowerr, wl = pe50_is_wireless_ta(data);
 
 	PE50_DBG("++\n");
@@ -2672,7 +2743,8 @@ calibrated:
 	}
 
 	/* up to 21 voltage steps until the dvchg takes more than 800mA */
-	for (cnt = 0; cnt < 21 && !wl; cnt++) {
+	steps = pe50_rfc_fast_ramp(data) ? PE50_RFC_INIT_STEPS : 1;
+	for (cnt = 0; cnt < 21 && !wl; cnt += steps) {
 		if (data->ai_disable == 1) {
 			PE50_ERR("aicharger disable pe50\n");
 			return -EINVAL;
@@ -2686,7 +2758,7 @@ calibrated:
 			  data->ita_measure, data->vta_measure, cnt);
 		if (data->ita_measure > 800)
 			break;
-		ret = pe50_set_ta_cap_cv(info, data->vta_setting + auth->vta_step,
+		ret = pe50_set_ta_cap_cv(info, data->vta_setting + auth->vta_step * steps,
 					 data->idvchg_ss_init);
 		if (ret < 0) {
 			PE50_ERR("set ta cap fail(%d)\n", ret);
@@ -3009,11 +3081,39 @@ retry:
 	return ret < 0 ? ret : -EINVAL;
 }
 
+/*
+ * RS4: cap every single-pump RFC session, adjustable at runtime. The DT takes
+ * its thermal steps from 4000 mA, too little to hold the battery below the
+ * 45 degree stop, so step down on a warm battery as well. The battery cooled
+ * from 43 to 39 degrees at 1650 mA. This never raises another limit.
+ */
+static u32 pe50_rfc_ramp_limit(struct pe50_algo_info *info, u32 limit)
+{
+	struct pe50_algo_data *data = info->data;
+	int tbat = 0;
+	u32 cap;
+
+	if (data->algo_num != PE50_ALGO_NUM_RFC ||
+	    data->is_dvchg_exist[PE50_DVCHG_SLAVE])
+		return limit;
+
+	cap = clamp(READ_ONCE(rfc_input_limit_ma), PE50_RFC_INPUT_MIN_MA,
+		    PE50_RFC_INPUT_MAX_MA);
+	if (pe50_hal_get_adc(info->alg, DVCHG1, PE50_ADCCHAN_TBAT, &tbat) < 0 || tbat >= 44)
+		cap = min(cap, 1650U);
+	else if (tbat >= 43)
+		cap = min(cap, 2000U);
+	else if (tbat >= 42)
+		cap = min(cap, 2500U);
+	return min(limit, cap);
+}
+
 /* MEASURE_R with a constant voltage TA (or one without measurement) */
 static int pe50_algo_measure_r_with_ta_cv(struct pe50_algo_info *info, bool *err)
 {
 	struct pe50_algo_data *data = info->data;
 	struct pe50_algo_desc *desc = info->desc;
+	u32 ramp_limit;
 	u32 rcable_retry_level = (data->is_dvchg_exist[PE50_DVCHG_SLAVE] &&
 				  !data->tried_dual_dvchg) ?
 				 desc->rcable_level_dual[0] : desc->rcable_level[0];
@@ -3041,6 +3141,10 @@ select_ita:
 		PE50_ERR("select dvchg ita lmt fail(%d)\n", ret);
 		return ret;
 	}
+	ramp_limit = pe50_rfc_ramp_limit(info, data->ita_lmt);
+	if (ramp_limit < data->ita_lmt)
+		PE50_ERR("RFC ramp derated: zcv=%u mV input limit=%u mA cap=%u mA\n",
+			 data->zcv, data->ita_lmt, ramp_limit);
 	data->err_retry_cnt = 0;
 	data->state = PE50_ALGO_SS_DVCHG;
 	return 0;
@@ -3290,7 +3394,7 @@ repeat:
 	}
 
 	ita = data->ita_setting;
-	lmt = pe50_get_idvchg_lmt(info);
+	lmt = pe50_rfc_ramp_limit(info, pe50_get_idvchg_lmt(info));
 	if (lmt < data->idvchg_term) {
 		PE50_INFO("idvchg_lmt(%d) < idvchg_term(%d)\n", lmt, data->idvchg_term);
 		return -EINVAL;
@@ -3335,11 +3439,16 @@ repeat:
 			}
 		}
 	} else {
-		vta = min(vta + (wl ? auth->vta_step << 2 : auth->vta_step),
-			  (u32)auth->vcap_max);
+		u32 step = wl ? auth->vta_step << 2 : auth->vta_step;
+
+		if (pe50_rfc_fast_ramp(data) &&
+		    data->ita_measure + PE50_RFC_SS_MARGIN_MA < lmt &&
+		    (u32)vbat + PE50_RFC_SS_MARGIN_MV < data->vbat_cv)
+			step *= PE50_RFC_SS_STEPS;
+		vta = min(vta + step, (u32)auth->vcap_max);
 		ita = lmt;
 	}
-	ret = pe50_set_ta_cap_cv(info, vta, ita);
+	ret = pe50_set_ta_cap_cv(info, vta, pe50_rfc_ramp_limit(info, ita));
 	if (ret < 0) {
 		PE50_ERR("set ta cap fail(%d)\n", ret);
 		*err = true;
@@ -3604,7 +3713,7 @@ static int pe50_algo_cc_cv_with_ta_cv(struct pe50_algo_info *info, bool *err)
 		}
 	}
 
-	lmt = pe50_get_idvchg_lmt(info);
+	lmt = pe50_rfc_ramp_limit(info, pe50_get_idvchg_lmt(info));
 	if (lmt < data->idvchg_term) {
 		PE50_INFO("idvchg_lmt(%d) < idvchg_term(%d)\n", lmt, data->idvchg_term);
 		return -EINVAL;
@@ -3617,7 +3726,7 @@ static int pe50_algo_cc_cv_with_ta_cv(struct pe50_algo_info *info, bool *err)
 			PE50_INFO("--vta, ita(meas,lmt)=(%d,%d)\n", data->ita_measure, lmt);
 		} else if (!data->is_vbat_over_cv) {
 			if ((u32)vbat <= data->cv_lower_bound &&
-			    data->ita_measure <= lmt - gap - auth->reserved0 &&
+			    (u64)data->ita_measure + gap + auth->reserved0 <= lmt &&
 			    vta < (u32)auth->vcap_max && !data->vta_stuck) {
 				vta = min(vta + auth->vta_step, (u32)auth->vcap_max);
 				ita = min(ita + gap, lmt);
@@ -3633,7 +3742,7 @@ static int pe50_algo_cc_cv_with_ta_cv(struct pe50_algo_info *info, bool *err)
 		data->is_vbat_over_cv = true;
 	}
 
-	ret = pe50_set_ta_cap_cv(info, vta, ita);
+	ret = pe50_set_ta_cap_cv(info, vta, pe50_rfc_ramp_limit(info, ita));
 	if (ret < 0) {
 		PE50_ERR("set_ta_cap fail(%d)\n", ret);
 		*err = true;

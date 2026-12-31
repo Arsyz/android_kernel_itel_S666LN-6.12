@@ -1036,7 +1036,7 @@ static void thermal_work_polling(struct work_struct *work)
 static enum hrtimer_restart thermal_timer_func(struct hrtimer *timer)
 {
 	queue_work(system_wq, &thermal_work);
-	hrtimer_forward(timer, timer->base->get_time(),
+	hrtimer_forward(timer, hrtimer_cb_get_time(timer),
 			ns_to_ktime(FL_THERMAL_POLL_NS));
 
 	return HRTIMER_RESTART;

@@ -134,7 +134,13 @@ void load_ko_addr_list(struct module *module)
 	if (!ko_info_list)
 		return;
 
-	spin_lock_irqsave(&kolist_lock, flags);
+	/* The die notifier may interrupt a CPU that already holds the lock. */
+	if (oops_in_progress) {
+		if (!spin_trylock_irqsave(&kolist_lock, flags))
+			return;
+	} else {
+		spin_lock_irqsave(&kolist_lock, flags);
+	}
 	for (i = 0; i < MAX_KO_NUM; i++) {
 		if (!ko_info_list[i].text_addr)
 			break;

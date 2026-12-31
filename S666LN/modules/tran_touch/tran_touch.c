@@ -11,6 +11,7 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
+#include <linux/of_graph.h>
 #include <linux/platform_device.h>
 #include <linux/power_supply.h>
 #include <linux/proc_fs.h>
@@ -22,6 +23,7 @@
 #include <linux/vmalloc.h>
 #include <linux/workqueue.h>
 #include <mtk_disp_notify.h>
+#include <tran_controller.h>
 
 #define TPD_INFO(fmt, ...)	printk("[tran_touch-INFO]%s %d:" fmt, __func__, __LINE__, ##__VA_ARGS__)
 #define TPD_ERROR(fmt, ...)	printk(KERN_ERR "[tran_touch-ERROR]%s %d:" fmt, __func__, __LINE__, ##__VA_ARGS__)
@@ -97,48 +99,6 @@ static const char *tran_mode_str(unsigned int mode)
 /* ------------------------------------------------------------------ */
 struct tran_ts;
 
-/* ts->ops (g_tpd_ops), filled in by gesture_init()/mtk_plat_init() */
-struct tpd_ops {
-	int (*gesture_status)(void);			/* 0x00  SetDozeStatus */
-	int (*gesture_switch_status)(int type);		/* 0x08 */
-	int (*gesture_translate)(unsigned int hw_id);	/* 0x10  GestureIdTranslate */
-	int (*get_ps_state)(unsigned int *data);	/* 0x18  */
-	int (*report_ps_event)(void);			/* 0x20 */
-	void (*controller_init_finish)(void);		/* 0x28 */
-};
-
-/* controller->ops: provided by the vendor touch-IC driver */
-struct tran_controller_ops {
-	int (*init)(void);				/* 0x00 (kCFI: must match the glue modules' int-returning init) */
-	void (*suspend)(int arg);			/* 0x08 */
-	void (*resume)(int arg);			/* 0x10 */
-	void (*set_ts_mode)(int cmd, int value);		/* 0x18 */
-	int (*get_firmware_version)(void);			/* 0x20 */
-	int (*get_base_version)(void);			/* 0x28 */
-	int (*get_ic_version)(void);			/* 0x30 (goodix only) */
-	int (*tp_selftest)(void);				/* 0x38 returns 1 on pass */
-	int (*get_selftest_data)(char *buf);		/* 0x40 */
-	int (*selftest_open)(void *inode, void *file);	/* 0x48 (kCFI: glue modules use void *) */
-};
-
-/* controller->ext_ops: LCM power hooks */
-struct tran_controller_ext_ops {
-	void (*tp_reset_level)(int on);			/* 0x00 (cmd 0x3e9): drive the TP reset pin */
-	void (*resume_by_ddi)(void);			/* 0x08 (cmd 0x3ea): resume the TP from the LCM prepare path */
-};
-
-struct tran_controller {		/* what register_ts_controller() stores */
-	const char *ic;				/* 0x00 selected IC name */
-	const char *vendor;			/* 0x08 */
-	const unsigned char *gesture_map;	/* 0x10 {hw_id, gtp_id} pairs, gtp_id==0 ends */
-	void *selftest_data;			/* 0x18 */
-	const char * const *ic_list;		/* 0x20 NULL terminated */
-	struct input_dev *input_dev;		/* 0x28 */
-	struct tran_controller_ops *ops;	/* 0x30 */
-	struct tran_controller_ext_ops *ext_ops;/* 0x38 */
-	struct tran_ts *ts;			/* 0x40 */
-};
-
 struct controller_node {		/* vmalloc(0x18) */
 	struct tran_controller *controller;	/* 0x00 */
 	struct list_head list;			/* 0x08 */
@@ -180,8 +140,9 @@ struct tran_ts {			/* sizeof == 0x1f0, g_tran_ts */
 	unsigned char game_mode;		/* 0x023 */
 	unsigned int function;			/* 0x024 bit0 psensor, bit1 gesture */
 	struct platform_device *pdev;		/* 0x028 */
-	struct mutex state_lock;		/* 0x030 */
-	struct mutex list_lock;			/* 0x060 */
+	/* Reserve the Android GKI slots even when a kernel config uses smaller locks. */
+	union { struct mutex state_lock; u8 state_slot[0x30]; };
+	union { struct mutex list_lock; u8 list_slot[0x30]; };
 	struct completion init_done;		/* 0x090 */
 	struct workqueue_struct *init_wq;	/* 0x0b0 "tpd_init_queue" */
 	struct workqueue_struct *work_wq;	/* 0x0b8 "tpd_work_queue" */
@@ -236,6 +197,8 @@ int register_ts_controller(struct tran_controller *controller)
 {
 	struct controller_node *node;
 
+	if (!g_tran_ts.init_wq)
+		return -ENODEV;
 	if (!controller || g_tran_ts.boot_mode == TRAN_NOT_RUN_MODE) {
 		TPD_INFO("Don't register reason %s\n",
 			 controller ? "TRAN_NOT_RUN_MODE" : "controller is null");
@@ -254,8 +217,8 @@ int register_ts_controller(struct tran_controller *controller)
 	list_add_tail(&node->list, &g_tran_ts.controller_list);
 	mutex_unlock(&g_tran_ts.list_lock);
 
-	if (!queue_work(g_tran_ts.init_wq, &g_tran_ts.match_work))
-		TPD_ERROR("touch device queue_work failed\n\n");
+	/* Both suppliers can register before the same pending check runs. */
+	queue_work(g_tran_ts.init_wq, &g_tran_ts.match_work);
 	return 0;
 }
 EXPORT_SYMBOL_GPL(register_ts_controller);
@@ -266,6 +229,25 @@ static void controller_init_finish(void)
 	complete(&g_tran_ts.init_done);
 	TPD_INFO("controller load finish\n");
 }
+
+void tran_controller_ready(struct tran_controller *ctrl, bool ready)
+{
+	if (ctrl != g_tran_ts.controller)
+		return;
+	if (ready)
+		controller_init_finish();
+	else
+		g_tran_ts.controller_ready = 0;
+}
+EXPORT_SYMBOL_GPL(tran_controller_ready);
+
+unsigned int tran_resolution(struct tran_controller *ctrl)
+{
+	if (ctrl != g_tran_ts.controller || !g_tran_ts.supplier)
+		return 1;
+	return g_tran_ts.supplier->resolution ?: 1;
+}
+EXPORT_SYMBOL_GPL(tran_resolution);
 
 /* ------------------------------------------------------------------ */
 /* Core state machine                                                 */
@@ -321,7 +303,7 @@ static void dsp_event_callback(struct work_struct *work)	/* resume */
 	}
 	state_change_machine(TRIGGER_RESUME, g_tran_ts.mode);
 
-	if (g_tran_ts.ops->get_ps_state(NULL) == TRAN_PS_FAR)
+	if (ctrl && ctrl->ops->set_ts_mode && g_tran_ts.ops->get_ps_state(NULL) == TRAN_PS_FAR)
 		ctrl->ops->set_ts_mode(0x65, 1);
 
 	mutex_unlock(&g_tran_ts.state_lock);
@@ -340,6 +322,8 @@ static void usb_event_callback(struct work_struct *work)
 		TPD_INFO("controller probe is not finish!\n");
 		return;
 	}
+	if (!g_tran_ts.controller->ops->set_ts_mode)
+		return;
 	g_tran_ts.controller->ops->set_ts_mode(100, charger);
 	if (charger)
 		TPD_INFO("noise high mode in state = %d\n", g_tran_ts.charger_state);
@@ -469,6 +453,8 @@ static int GestureIdTranslate(unsigned int hw_id)
 	struct input_dev *input;
 	int i = 0;
 
+	if (!map)
+		return -EOPNOTSUPP;
 	g_gtp_gesture = map[1];
 	if (!g_gtp_gesture) {
 		g_gtp_gesture = 0xff;
@@ -800,7 +786,7 @@ static ssize_t tran_proc_write_val(const char __user *buf, size_t count, unsigne
 	*slot = val;
 	if (g_tran_ts.mode == TRAN_SUSPEND_MODE)
 		TPD_ERROR("TP already suspended do not set %s\n", fn);
-	else
+	else if (ctrl->ops->set_ts_mode)
 		ctrl->ops->set_ts_mode(cmd, val);
 	return count;
 }
@@ -883,7 +869,8 @@ static ssize_t tp_game_state_write(struct file *file, const char __user *buf, si
 	}
 	g_tran_ts.game_state = val;
 	TPD_INFO("tp_game_state_write val = %d\n", val & 0xff);
-	ctrl->ops->set_ts_mode(0x66, val & 0xff);
+	if (ctrl->ops->set_ts_mode)
+		ctrl->ops->set_ts_mode(0x66, val & 0xff);
 	return count;
 }
 
@@ -924,7 +911,7 @@ static ssize_t edge_reject_switch_proc_write(struct file *file, const char __use
 	g_tran_ts.edge_reject_state = val & 0xff;
 	if (g_tran_ts.mode == TRAN_SUSPEND_MODE)
 		TPD_INFO("tp in sleep mode cancel this opration\n");
-	else
+	else if (ctrl->ops->set_ts_mode)
 		ctrl->ops->set_ts_mode(0x67, val & 0xff);
 	return 1;
 }
@@ -967,6 +954,8 @@ static int tran_selftest_data_open(struct inode *inode, struct file *file)
 	struct tran_controller *ctrl = g_tran_ts.controller;
 	void *buf;
 
+	if (!ctrl->ops->get_selftest_data)
+		return -EOPNOTSUPP;
 	buf = vmalloc(0xa000);
 	if (!buf) {
 		TPD_ERROR("selftest_data vmalloc fail\n");
@@ -981,6 +970,9 @@ static int tran_selftest_data_open(struct inode *inode, struct file *file)
 static int tran_selftest_open(struct inode *inode, struct file *file)
 {
 	TPD_INFO("tran_selftest_open\n");
+	if (!g_tran_ts.controller->ops->selftest_open ||
+	    !g_tran_ts.controller->ops->tp_selftest)
+		return -EOPNOTSUPP;
 	g_tran_ts.controller->ops->selftest_open(inode, file);
 	return 0;
 }
@@ -1106,6 +1098,8 @@ int tran_call_tp_cmd_handle(int cmd, int *arg)
 
 	ctrl = g_tran_ts.controller;
 	TPD_INFO("get ext cmd 0x%x\n", cmd);
+	if (!ctrl || !ctrl->ext_ops)
+		return 0;
 
 	if (cmd == 0x3eb)			/* "is gesture wake enabled?" -> 0 / 2 */
 		return (g_tran_ts.ops->gesture_status() != 0) << 1;
@@ -1118,7 +1112,7 @@ int tran_call_tp_cmd_handle(int cmd, int *arg)
 	}
 
 	if (cmd == 0x3e9) {			/* power hook, arg: 1/2 */
-		if (!arg)
+		if (!arg || !ctrl->ext_ops->tp_reset_level)
 			return 0;
 		if (*arg == 2) {
 			ctrl->ext_ops->tp_reset_level(0);
@@ -1314,33 +1308,30 @@ static int mtk_plat_deinit(struct tran_ts *ts)
 	return 0;
 }
 
-/* LCM name comes from the bootloader in /chosen "atag,videolfb" */
+/* Match the same endpoint as panel_s666ln, even without a legacy videolfb tag. */
 static int mtk_find_lcm_name(char *name)
 {
-	struct device_node *chosen;
-	const char *p;
-	int len = 0;
-	const char *prop;
+	struct device_node *host, *ep, *panel;
+	const char *compat;
 
-	chosen = of_find_node_opts_by_path("/chosen", NULL);
-	if (!chosen) {
-		TPD_ERROR("of_chosen not found\n");
-		goto fail;
-	}
-	prop = of_get_property(chosen, "atag,videolfb", &len);
-	if (prop) {
-		p = prop + 0x14;
-		if (strlen(p) < 0x40)
-			memcpy(name, p, strlen(p));
-		if (name) {
-			TPD_INFO("lcm_name=%s is find len:%d\n", p, (int)strlen(p));
-			return 1;
-		}
-	}
-	TPD_ERROR("videolfb_tag not found\n");
-fail:
-	TPD_ERROR("lcm name is not found.just return unknow!!!\n");
-	return 0;
+	host = of_find_node_by_path("dsi0");
+	if (!host)
+		return 0;
+	ep = of_graph_get_next_endpoint(host, NULL);
+	of_node_put(host);
+	if (!ep)
+		return 0;
+	panel = of_graph_get_remote_port_parent(ep);
+	of_node_put(ep);
+	if (!panel)
+		return 0;
+	if (!of_property_read_string(panel, "compatible", &compat) &&
+	    strscpy(name, compat, 64) > 0)
+		strreplace(name, ',', '_');
+	else
+		name[0] = '\0';
+	of_node_put(panel);
+	return !!name[0];
 }
 
 static int tran_tp_get_boot_mode(void)
@@ -1432,7 +1423,7 @@ static void match_tp_controller(void)
 
 	list_for_each_entry(sup, &ts->supplier_list, list) {
 		TPD_INFO("check supplier-%d %s\n", sup->id, sup->name);
-		if (strstr(sup->name, lcm_name)) {
+		if (lcm_name[0] && strstr(sup->name, lcm_name)) {
 			TPD_INFO("apply supplier-%d %s\n", sup->id, sup->name);
 			ts->supplier = sup;
 			goto find_controller;
@@ -1455,9 +1446,8 @@ find_controller:
 	list_for_each_entry(cn, &ts->controller_list, list) {
 		struct tran_controller *ctrl = cn->controller;
 
-		/* original bails out here with list_lock still held */
 		if (!ctrl->vendor)
-			return;
+			continue;
 		TPD_INFO("try to find %s controller\n", ctrl->vendor);
 		if (strstr(sup->name, ctrl->vendor))
 			ts->controller = check_support_ic(ctrl, sup->name);
@@ -1470,7 +1460,10 @@ find_controller:
 	}
 	TPD_INFO("start load controller vendor:%s ic:%s\n", ts->controller->vendor,
 		 ts->controller->ic);
-	ts->controller->ops->init();
+	if (ts->controller->ops->init() < 0) {
+		ts->controller = NULL;
+		return;
+	}
 	if (!wait_for_completion_timeout(&ts->init_done, 2000)) {
 		TPD_ERROR("init controller timeout!\n");
 		ts->controller = NULL;
@@ -1513,7 +1506,7 @@ static void tran_parse_dt(struct device_node *np)
 		struct supplier_node *sup;
 
 		memset(key, 0, sizeof(key));
-		snprintf(key, 0xb, "supplier-%d", i);
+		snprintf(key, sizeof(key), "supplier-%d", i);
 		name = of_get_property(np, key, NULL);
 		if (!name) {
 			TPD_ERROR("supplier-%d: can not find!\n", i);
@@ -1521,22 +1514,21 @@ static void tran_parse_dt(struct device_node *np)
 		}
 		TPD_INFO("supplier-%d: %s\n", i, name);
 
-		snprintf(key, 0x12, "supplier-vendor-%d", i);
+		snprintf(key, sizeof(key), "supplier-vendor-%d", i);
 		vendor = of_get_property(np, key, NULL);
 		if (!vendor)
 			TPD_INFO("supplier-vendor-%d: can not find!\n", i);
 		else
 			TPD_INFO("supplier-vendor-%d: %s\n", i, vendor);
 
-		snprintf(key, 0x16, "supplier-resolution-%d", i);
+		snprintf(key, sizeof(key), "supplier-resolution-%d", i);
 		resolution = 1;
 		ret = of_property_read_u32(np, key, &resolution);
 		if (ret < 0) {
 			TPD_ERROR("supplier-resolution-%d: can not find!\n", i);
 			resolution = 1;
 		}
-		/* NB: the original prints the u32 with %s (format bug kept as found) */
-		TPD_INFO("supplier-resolution-%d: %s\n", i, (char *)(unsigned long)resolution);
+		TPD_INFO("supplier-resolution-%d: %u\n", i, resolution);
 
 		sup = vmalloc(sizeof(*sup));
 		if (!sup) {
@@ -1575,7 +1567,6 @@ static int tpd_probe(struct platform_device *pdev)
 		return 0;
 	}
 
-	INIT_WORK(&g_tran_ts.match_work, controller_match_work);
 	INIT_WORK(&g_tran_ts.resume_work, dsp_event_callback);
 	INIT_WORK(&g_tran_ts.usb_work, usb_event_callback);
 	init_completion(&g_tran_ts.init_done);
@@ -1651,6 +1642,10 @@ static int __init tpd_device_init(void)
 	}
 
 	g_tran_ts.init_wq = create_singlethread_workqueue("tpd_init_queue");
+	if (!g_tran_ts.init_wq)
+		return -ENOMEM;
+	mutex_init(&g_tran_ts.list_lock);
+	INIT_WORK(&g_tran_ts.match_work, controller_match_work);
 	INIT_WORK(&g_tran_ts.init_work, tpd_init_work_callback);
 	if (!queue_work(g_tran_ts.init_wq, &g_tran_ts.init_work))
 		TPD_ERROR("touch device queue_work failed res:%d\n\n", 0);

@@ -46,7 +46,7 @@ static struct attribute_group attr_group = {
 #if IS_ENABLED(CONFIG_ARM64)
 static inline u64 read_tcr_el1_t1sz(void)
 {
-	return (read_sysreg(tcr_el1) & TCR_T1SZ_MASK) >> TCR_T1SZ_OFFSET;
+	return (read_sysreg(tcr_el1) >> 16) & 0x3f;
 }
 
 static inline u64 read_kernel_pac_mask(void)

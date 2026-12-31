@@ -16,7 +16,7 @@ uint64_t mrdump_get_mpt(void)
 	unsigned long ttbr1;
 	asm volatile ("mrs %0, ttbr1_el1\n\t"
 		      : "=&r"(ttbr1) : : "memory");
-	return ttbr1 & ~(TTBR_ASID_MASK | TTBR_CNP_BIT);
+	return ttbr1 & ~(GENMASK_ULL(63, 48) | BIT_ULL(0));
 }
 
 void mrdump_save_control_register(void *creg)

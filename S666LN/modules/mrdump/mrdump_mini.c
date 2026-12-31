@@ -220,13 +220,13 @@ static unsigned long virt_2_pfn(unsigned long addr)
 	pud = pud_offset(p4d, addr);
 	if (get_kernel_nofault(_pud_val, pud) || pud_none(_pud_val))
 		goto OUT;
-	if (pud_sect(_pud_val)) {
+	if (pud_leaf(_pud_val)) {
 		pfn = pud_pfn(_pud_val) + ((addr&~PUD_MASK) >> PAGE_SHIFT);
 	} else if (pud_table(_pud_val)) {
 		pmd = pmd_offset(pud, addr);
 		if (get_kernel_nofault(_pmd_val, pmd) || pmd_none(_pmd_val))
 			goto OUT;
-		if (pmd_sect(_pmd_val)) {
+		if (pmd_leaf(_pmd_val)) {
 			pfn = pmd_pfn(_pmd_val) +
 				((addr&~PMD_MASK) >> PAGE_SHIFT);
 		} else if (pmd_table(_pmd_val)) {
@@ -244,7 +244,7 @@ OUT:
 }
 #else
 #ifndef pmd_sect
-#define pmd_sect(pmd)	(pmd & PMD_TYPE_SECT)
+#define pmd_leaf(pmd)	(pmd & PMD_TYPE_SECT)
 #endif
 #ifndef pmd_table
 #define pmd_table(pmd)	(pmd & PMD_TYPE_TABLE)
@@ -272,7 +272,7 @@ static unsigned long virt_2_pfn(unsigned long addr)
 	pmd = pmd_offset(pud, addr);
 	if (get_kernel_nofault(_pmd_val, pmd) || pmd_none(_pmd_val))
 		goto OUT;
-	if (pmd_sect(_pmd_val)) {
+	if (pmd_leaf(_pmd_val)) {
 		pfn = pmd_pfn(_pmd_val) + ((addr&~PMD_MASK) >> PAGE_SHIFT);
 	} else if (pmd_table(_pmd_val)) {
 		ptep = pte_offset_kernel(pmd, addr);

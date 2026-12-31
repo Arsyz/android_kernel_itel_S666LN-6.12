@@ -394,7 +394,7 @@ static void hiber_check_uid_proc_status_debug(struct binder_proc *proc,
 			spin_unlock(&t->lock);
 			hiber_report(type, caller_pid, __kuid_val(t->sender_euid),
 				     target_pid, target_uid,
-				     "FROZEN_TRANS_THREAD", t->need_reply & 1);
+				     "FROZEN_TRANS_THREAD", !t->is_reply && !(t->flags & TF_ONE_WAY));
 		}
 
 		t = thread->transaction_stack;
@@ -411,7 +411,7 @@ static void hiber_check_uid_proc_status_debug(struct binder_proc *proc,
 				hiber_report(type, caller_pid,
 					     __kuid_val(t->sender_euid),
 					     target_pid, target_uid,
-					     "FROZEN_TRANS_STACK", t->need_reply & 1);
+					     "FROZEN_TRANS_STACK", !t->is_reply && !(t->flags & TF_ONE_WAY));
 			} else {
 				spin_unlock(&t->lock);
 			}
@@ -442,7 +442,7 @@ static void hiber_check_uid_proc_status_debug(struct binder_proc *proc,
 			spin_unlock(&t->lock);
 			hiber_report(type, caller_pid, __kuid_val(t->sender_euid),
 				     target_pid, target_uid,
-				     "FROZEN_TRANS_PROC", t->need_reply & 1);
+				     "FROZEN_TRANS_PROC", !t->is_reply && !(t->flags & TF_ONE_WAY));
 		}
 	}
 	spin_unlock(&proc->inner_lock);

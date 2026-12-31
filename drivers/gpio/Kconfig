@@ -46,9 +46,13 @@ config GPIOLIB_IRQCHIP
 	bool
 
 config GPIO_SHARED
-	def_bool y
+	bool "Proxy GPIOs referenced by several devices"
+	default y
 	depends on HAVE_SHARED_GPIOS || COMPILE_TEST
 	select AUXILIARY_BUS
+	help
+	  Route GPIOs that several firmware nodes reference through a proxy.
+	  Say N if the board relies on direct access to such lines.
 
 config DEBUG_GPIO
 	bool "Debug GPIO calls"

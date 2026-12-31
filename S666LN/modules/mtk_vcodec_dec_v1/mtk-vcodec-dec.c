@@ -84,6 +84,7 @@ static int mtk_vdec_sec_dc_map_dmabuf(void *mem_priv)
 static void mtk_vdec_sec_dc_unmap_dmabuf(void *mem_priv)
 {
 	struct vb2_dc_buf *buf = mem_priv;
+	struct iosys_map map;
 
 	if (WARN_ON(!buf->db_attach)) {
 		mtk_v4l2_err("trying to unpin a not attached buffer\n");
@@ -97,7 +98,8 @@ static void mtk_vdec_sec_dc_unmap_dmabuf(void *mem_priv)
 
 	if (buf->vaddr) {
 		mtk_v4l2_err("dmabuf buffer vaddr not null\n");
-		dma_buf_vunmap(buf->db_attach->dmabuf, buf->vaddr);
+		iosys_map_set_vaddr(&map, buf->vaddr);
+		dma_buf_vunmap_unlocked(buf->db_attach->dmabuf, &map);
 		buf->vaddr = NULL;
 	}
 

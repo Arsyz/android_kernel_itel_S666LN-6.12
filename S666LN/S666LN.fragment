@@ -199,3 +199,6 @@ CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"
 # The proxy cannot serve the two bias lines that both panel nodes share.
 # CONFIG_GPIO_SHARED is not set
 
+# The vendor video daemon (v3avpud) is a 32-bit program, so keep AArch32
+# at EL0; this is the GKI command line without arm64.no32bit_el0.
+CONFIG_CMDLINE="console=ttynull stack_depot_disable=on cgroup_disable=pressure kasan.stacktrace=off kvm-arm.mode=protected bootconfig"

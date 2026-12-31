@@ -19,7 +19,7 @@
 
 #include <linux/kmemleak.h>
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 
 struct GEEntry {
 	uint64_t unique_id;

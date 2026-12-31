@@ -12,7 +12,7 @@
 #include <linux/delay.h>
 #include <linux/semaphore.h>
 #include <linux/module.h>
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 
 #include "mtk_heap.h"
 #include "iommu_pseudo.h"

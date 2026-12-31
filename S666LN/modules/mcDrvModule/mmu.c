@@ -27,7 +27,7 @@
 #include <linux/device.h>
 #include <linux/version.h>
 #include <linux/dma-buf.h>
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 /*
  * ION was removed from upstream Linux (replaced by DMA-BUF heaps); there is
  * no static per-buffer cached flag to query any more.

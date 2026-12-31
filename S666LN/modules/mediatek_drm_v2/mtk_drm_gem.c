@@ -5,7 +5,7 @@
 
 #include <drm/drm_gem.h>
 #include "X6837_log.h"
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 #include <drm/drm_gem_dma_helper.h> /* drm_gem_dma_vm_ops, real DMA GEM helper */
 #include <linux/dma-buf.h>
 #include <linux/dma-mapping.h>

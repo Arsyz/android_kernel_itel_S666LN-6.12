@@ -3580,4 +3580,4 @@ static int kbase_csf_cpu_mmap_user_reg_page(struct kbase_context *kctx,
 
 #endif /* MALI_USE_CSF */
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

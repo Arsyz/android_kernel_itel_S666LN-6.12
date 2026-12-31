@@ -5204,4 +5204,6 @@ void kbase_sticky_resource_term(struct kbase_context *kctx)
 	}
 }
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
+/* close_fd() */
+MODULE_IMPORT_NS("ANDROID_GKI_VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");

@@ -4757,4 +4757,4 @@ static struct kernel_param_ops mdp_profile_ops = {
 module_param_cb(profile, &mdp_profile_ops, NULL, 0644);
 
 MODULE_LICENSE("GPL v2");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

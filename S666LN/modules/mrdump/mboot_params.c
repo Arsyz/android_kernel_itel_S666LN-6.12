@@ -3449,6 +3449,6 @@ int aee_rr_reboot_reason_show(struct seq_file *m, void *v)
 }
 EXPORT_SYMBOL(aee_rr_reboot_reason_show);
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(MINIDUMP);
+MODULE_IMPORT_NS("MINIDUMP");
 MODULE_DESCRIPTION("MediaTek AED Driver");
 MODULE_AUTHOR("MediaTek Inc.");

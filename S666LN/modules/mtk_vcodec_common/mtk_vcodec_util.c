@@ -1040,6 +1040,6 @@ long long div_64(long long a, long long b)
 }
 EXPORT_SYMBOL_GPL(div_64);
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_LICENSE("GPL v2");
 

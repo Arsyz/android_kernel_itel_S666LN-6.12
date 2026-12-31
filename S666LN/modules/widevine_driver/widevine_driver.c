@@ -234,4 +234,4 @@ module_exit(mtk_wv_exit);
 MODULE_AUTHOR("Shan Zhang <shan.zhang@mediatek.com>");
 MODULE_DESCRIPTION("Widevine Drm Driver");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

@@ -490,8 +490,7 @@ static enum hrtimer_restart fre_thm_timer_work(struct hrtimer *timer)
 
 void fre_thm_init_timer(void)
 {
-	hrtimer_init(&fre_thm_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	fre_thm_timer.function = fre_thm_timer_work;
+	hrtimer_setup(&fre_thm_timer, fre_thm_timer_work, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 }
 EXPORT_SYMBOL(fre_thm_init_timer);
 

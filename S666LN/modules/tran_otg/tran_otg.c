@@ -609,9 +609,8 @@ static int tran_otg_probe(struct platform_device *pdev)
 	mutex_init(&info->ctl_lock);
 	INIT_DELAYED_WORK(&info->get_psy_dwork, get_psy_dwork);
 	queue_delayed_work(system_wq, &info->get_psy_dwork, 0);
-	hrtimer_init(&info->otg_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_setup(&info->otg_timer, otg_timer_callback, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	INIT_WORK(&info->otg_work, otg_work_func);
-	info->otg_timer.function = otg_timer_callback;
 
 	if (device_create_file(&chg_pdev->dev, &dev_attr_OTG_CTL)) {
 		dev_err(dev, "tran otg create OTG file failed\n");

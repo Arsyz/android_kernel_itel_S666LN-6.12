@@ -566,14 +566,8 @@ static int ocp81375_i2c_probe(struct i2c_client *client)
 	mutex_init(&chip->lock);
 	mutex_init(&ocp81375_device.lock);
 
-	hrtimer_init(&ocp81375_device.ch[OCP81375_CHANNEL_CH1].timer,
-		     CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	ocp81375_device.ch[OCP81375_CHANNEL_CH1].timer.function =
-		ocp81375_timer_func_ch1;
-	hrtimer_init(&ocp81375_device.ch[OCP81375_CHANNEL_CH2].timer,
-		     CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	ocp81375_device.ch[OCP81375_CHANNEL_CH2].timer.function =
-		ocp81375_timer_func_ch2;
+	hrtimer_setup(&ocp81375_device.ch[OCP81375_CHANNEL_CH1].timer, ocp81375_timer_func_ch1, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_setup(&ocp81375_device.ch[OCP81375_CHANNEL_CH2].timer, ocp81375_timer_func_ch2, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	ocp81375_device.ch[OCP81375_CHANNEL_CH1].timeout_ms = 100;
 	ocp81375_device.ch[OCP81375_CHANNEL_CH2].timeout_ms = 100;
 	INIT_WORK(&ocp81375_device.ch[OCP81375_CHANNEL_CH1].work,

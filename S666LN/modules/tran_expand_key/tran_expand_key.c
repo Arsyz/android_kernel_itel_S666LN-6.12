@@ -136,8 +136,7 @@ void tran_manual_hang_init(void)
 {
 	char ver[8] = "v1.0";
 
-	hrtimer_init(&manual_hang_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	manual_hang_timer.function = manual_hang_timer_func;
+	hrtimer_setup(&manual_hang_timer, manual_hang_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 
 	if (!is_cloud_engine_notifier_registed_hang) {
 		if (!register_cloudengine_notifier(CLOUD_ID_HANG, ver,

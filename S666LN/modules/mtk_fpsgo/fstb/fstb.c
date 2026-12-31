@@ -3562,10 +3562,8 @@ int mtk_fstb_init(void)
 	if (!wq2)
 		goto err;
 
-	hrtimer_init(&hrt1, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	hrt1.function = &mt_fstb;
-	hrtimer_init(&hrt2, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	hrt2.function = &mt_fstb_base;
+	hrtimer_setup(&hrt1, mt_fstb, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	hrtimer_setup(&hrt2, mt_fstb_base, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 
 	mtk_fstb_dprintk_always("init done\n");
 

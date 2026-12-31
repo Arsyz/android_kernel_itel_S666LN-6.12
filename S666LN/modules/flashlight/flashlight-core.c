@@ -2346,8 +2346,7 @@ static int flashlight_probe(struct platform_device *dev)
 	g_device[1] = sub_torch_dev;
 
 	INIT_WORK(&thermal_work, thermal_work_polling);
-	hrtimer_init(&thermal_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	thermal_timer.function = thermal_timer_func;
+	hrtimer_setup(&thermal_timer, thermal_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 
 	return 0;
 

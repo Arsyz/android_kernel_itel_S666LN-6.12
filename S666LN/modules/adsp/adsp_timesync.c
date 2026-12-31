@@ -93,9 +93,7 @@ int adsp_timesync_init(void)
 			 sched_clock());
 
 	/* init refresh hr_timer */
-	hrtimer_init(&timesync_ctrl.timer,
-		     CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	timesync_ctrl.timer.function = adsp_timesync_refresh;
+	hrtimer_setup(&timesync_ctrl.timer, adsp_timesync_refresh, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	timesync_ctrl.period_ms = TIMESYNC_WRAP_TIME_MS;
 
 	pr_info("%s(), done", __func__);

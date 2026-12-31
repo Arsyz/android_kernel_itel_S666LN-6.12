@@ -522,8 +522,7 @@ static int water_detect_probe(struct platform_device *pdev)
 	wake_up_process(info->thread);
 
 	WD_LOG(info, "%s: %s\n", "wd_thread_hrtimer_init", "wd_thread_hrtimer_init");
-	hrtimer_init(&info->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	info->timer.function = wd_hrtimer_func;
+	hrtimer_setup(&info->timer, wd_hrtimer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	WD_LOG(info, "%s: successfully\n", __func__);
 	return 0;
 }

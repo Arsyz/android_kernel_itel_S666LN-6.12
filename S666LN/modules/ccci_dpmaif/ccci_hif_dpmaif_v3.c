@@ -3202,8 +3202,7 @@ static int dpmaif_txq_init(struct dpmaif_tx_queue *txq)
 
 	init_waitqueue_head(&txq->tx_done_wait);
 	atomic_set(&txq->txq_done, 0);
-	hrtimer_init(&txq->tx_done_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	txq->tx_done_timer.function = tx_done_action;
+	hrtimer_setup(&txq->tx_done_timer, tx_done_action, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	txq->tx_done_thread = NULL;
 
 	spin_lock_init(&txq->tx_lock);

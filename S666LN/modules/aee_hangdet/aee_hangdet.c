@@ -477,7 +477,7 @@ static void kwdt_process_kick(int local_bit, int cpu,
 
 	if ((local_bit & get_check_bit()) == get_check_bit()) {
 		all_k_timer_t = sched_clock();
-		del_timer(&aee_dump_timer);
+		timer_delete(&aee_dump_timer);
 		aee_dump_timer_t = 0;
 		cpus_skip_bit = 0;
 		msg_buf[5] = 'k';
@@ -728,7 +728,7 @@ static int wdt_pm_notify(struct notifier_block *notify_block,
 		lastsuspend_syst = cnt;
 
 		spin_lock_bh(&lock);
-		del_timer_sync(&aee_dump_timer);
+		timer_delete_sync(&aee_dump_timer);
 		aee_dump_timer_t = 0;
 		g_hang_detected = 0;
 		spin_unlock_bh(&lock);

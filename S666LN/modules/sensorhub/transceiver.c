@@ -1166,7 +1166,7 @@ static void __exit transceiver_exit(void)
 	struct transceiver_device *dev = &transceiver_dev;
 /* drv add by liuxuhui for modify send lcm param to light sensor, 20230324-start */
 #if IS_ENABLED(CONFIG_PRIZE_PIXEL_MANAGER)
-	del_timer_sync(&dev->send_lcm_param_timer);
+	timer_delete_sync(&dev->send_lcm_param_timer);
 	reset_pix_rgb();
 #endif
 /* drv add by liuxuhui for modify send lcm param to light sensor, 20230324-end */

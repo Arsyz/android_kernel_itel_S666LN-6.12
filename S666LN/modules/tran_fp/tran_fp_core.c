@@ -1128,7 +1128,7 @@ err_vendor:
 		platform_driver_unregister(tran_fp_platform_driver_ptr());
 	else if (g_fp_name_flg == FP_VENDOR_CDFINGER) {
 		kthread_stop(d->cdf_thread);
-		del_timer(&d->cdf_timer);
+		timer_delete(&d->cdf_timer);
 	}
 	d->ops.close_clock(d);
 err_res:
@@ -1206,7 +1206,7 @@ static void tran_fp_remove(struct spi_device *spi)
 	mutex_unlock(&device_list_lock);
 
 	if (g_fp_name_flg == FP_VENDOR_EGIS)
-		del_timer_sync(&d->egis_timer);
+		timer_delete_sync(&d->egis_timer);
 
 	kfree(d->tx_buf);
 	d->tx_buf = NULL;

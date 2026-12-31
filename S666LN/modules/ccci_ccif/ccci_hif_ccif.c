@@ -892,7 +892,7 @@ err_exit1:
 
 static void md_ccif_traffic_monitor_func(struct timer_list *t)
 {
-	struct md_ccif_ctrl *md_ctrl = from_timer(md_ctrl, t, traffic_monitor);
+	struct md_ccif_ctrl *md_ctrl = timer_container_of(md_ctrl, t, traffic_monitor);
 
 	schedule_work(&md_ctrl->traffic_info.traffic_work_struct);
 }
@@ -1205,7 +1205,7 @@ void md_ccif_reset_queue(unsigned char hif_id, unsigned char for_start)
 		mod_timer(&md_ctrl->traffic_monitor,
 			jiffies + CCIF_TRAFFIC_MONITOR_INTERVAL * HZ);
 	} else {
-		del_timer(&md_ctrl->traffic_monitor);
+		timer_delete(&md_ctrl->traffic_monitor);
 		/*
 		 *ccci_reset_ccif_hw(md_ctrl->md_id,
 		 *	ccif_id, md_ctrl->ccif_ap_base,

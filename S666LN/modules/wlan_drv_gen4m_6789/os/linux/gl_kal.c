@@ -1110,7 +1110,7 @@ uint32_t kalRxIndicatePkts(IN struct GLUE_INFO *prGlueInfo,
 void kalGROTimerFunc(struct timer_list *timer)
 {
 	struct ADAPTER *prAdapter =
-		from_timer(prAdapter, timer, rRxGROTimer);
+		timer_container_of(prAdapter, timer, rRxGROTimer);
 	struct GLUE_INFO *prGlueInfo = prAdapter->prGlueInfo;
 	kalSetGROEvent2Rx(prGlueInfo);
 }
@@ -5477,7 +5477,7 @@ uint32_t kalRandomNumber(void)
 void kalTimeoutHandler(struct timer_list *timer)
 {
 	struct GLUE_INFO *prGlueInfo =
-		from_timer(prGlueInfo, timer, tickfn);
+		timer_container_of(prGlueInfo, timer, tickfn);
 
 	ASSERT(prGlueInfo);
 

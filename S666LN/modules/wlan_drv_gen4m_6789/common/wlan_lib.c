@@ -13655,7 +13655,7 @@ void wlanTpeFlush(struct GLUE_INFO *prGlueInfo)
 
 void wlanTpeTimeoutHandler(struct timer_list *timer)
 {
-	struct GLUE_INFO *prGlueInfo = from_timer(prGlueInfo, timer, rTpeTimer);
+	struct GLUE_INFO *prGlueInfo = timer_container_of(prGlueInfo, timer, rTpeTimer);
 
 	ASSERT(prGlueInfo);
 

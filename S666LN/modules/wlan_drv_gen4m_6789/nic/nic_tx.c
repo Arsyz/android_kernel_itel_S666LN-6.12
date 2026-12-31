@@ -5252,7 +5252,7 @@ void nicTxDirectTimerCheckSkbQ(struct timer_list *timer)
 
 {
 	struct ADAPTER *prAdapter =
-		from_timer(prAdapter, timer, rTxDirectSkbTimer);
+		timer_container_of(prAdapter, timer, rTxDirectSkbTimer);
 	struct GLUE_INFO *prGlueInfo = prAdapter->prGlueInfo;
 	if (skb_queue_len(&prAdapter->rTxDirectSkbQueue))
 		nicTxDirectStartXmit(NULL, prGlueInfo);
@@ -5274,7 +5274,7 @@ void nicTxDirectTimerCheckSkbQ(struct timer_list *timer)
 void nicTxDirectTimerCheckHifQ(struct timer_list *timer)
 {
 	struct ADAPTER *prAdapter =
-		from_timer(prAdapter, timer, rTxDirectHifTimer);
+		timer_container_of(prAdapter, timer, rTxDirectHifTimer);
 	struct GLUE_INFO *prGlueInfo = prAdapter->prGlueInfo;
 	uint8_t ucHifTc = 0;
 	uint32_t u4StaPsBitmap, u4BssAbsentBitmap;

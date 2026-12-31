@@ -3117,7 +3117,7 @@ void halProcessSoftwareInterrupt(IN struct ADAPTER *prAdapter)
 }
 void halHwRecoveryTimeout(struct timer_list *timer)
 {
-	struct GL_HIF_INFO *prHif = from_timer(prHif, timer, rSerTimer);
+	struct GL_HIF_INFO *prHif = timer_container_of(prHif, timer, rSerTimer);
 	struct GLUE_INFO *prGlueInfo = (struct GLUE_INFO *)prHif->rSerTimerData;
 	struct ADAPTER *prAdapter = NULL;
 	struct GL_HIF_INFO *prHifInfo;

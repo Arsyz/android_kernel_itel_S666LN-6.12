@@ -413,7 +413,7 @@ static void secure_timer_work_fn(struct work_struct *work)
 
 static void secure_timer_cb(struct timer_list *t)
 {
-	struct pn553_dev *pn = from_timer(pn, t, secure_timer);
+	struct pn553_dev *pn = timer_container_of(pn, t, secure_timer);
 
 	/* the work is deferred: the eSE lock cannot be taken in timer context (and nothing may sleep here) */
 	queue_work(pn->secure_timer_wq, &pn->secure_timer_work);

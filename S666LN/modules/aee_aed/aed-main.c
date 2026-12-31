@@ -3,6 +3,7 @@
  * Copyright (C) 2015 MediaTek Inc.
  */
 
+#include <linux/sched/exec_state.h>
 #include <linux/cdev.h>
 #include <linux/compat.h>
 #include <linux/completion.h>
@@ -2144,7 +2145,9 @@ static long aed_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 				goto EXIT;
 			}
 
-			dumpable = get_dumpable(t_mm);
+			rcu_read_lock();
+			dumpable = READ_ONCE(rcu_dereference(task->exec_state)->dumpable);
+			rcu_read_unlock();
 			if (!dumpable) {
 				pr_info("%s: %d no need set dumpable\n",
 					__func__, pid);

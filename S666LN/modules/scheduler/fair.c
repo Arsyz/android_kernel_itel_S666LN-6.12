@@ -586,7 +586,13 @@ static struct task_struct *detach_a_hint_task(struct rq *src_rq, int dst_cpu)
 		if (!cpumask_test_cpu(dst_cpu, p->cpus_ptr))
 			continue;
 
-		if (task_on_cpu(src_rq, p))
+		/*
+		 * With SCHED_PROXY_EXEC the task the class considers current
+		 * is rq->donor, which is not necessarily on the CPU. As in
+		 * can_migrate_task(), leave it and blocked tasks alone.
+		 */
+		if (task_on_cpu(src_rq, p) || task_current_donor(src_rq, p) ||
+			task_is_blocked(p))
 			continue;
 
 		task_util = uclamp_task_util(p);
@@ -651,6 +657,8 @@ static int mtk_active_load_balance_cpu_stop(void *data)
 	if (task_cpu(target_task) != busiest_cpu ||
 		(!cpumask_test_cpu(target_cpu, target_task->cpus_ptr)) ||
 		task_on_cpu(busiest_rq, target_task) ||
+		task_current_donor(busiest_rq, target_task) ||
+		task_is_blocked(target_task) ||
 		target_rq == busiest_rq)
 		goto out_unlock;
 

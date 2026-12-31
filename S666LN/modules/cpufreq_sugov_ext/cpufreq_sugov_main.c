@@ -14,7 +14,7 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
 #include <sched/sched.h>
-#include "cpufreq.h"
+#include <linux/cpufreq.h>
 #include "sugov_types.h"
 #include "common.h"
 #include <linux/tick.h>

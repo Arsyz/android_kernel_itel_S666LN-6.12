@@ -4,7 +4,7 @@
  */
 
 #include <linux/interrupt.h>
-#include "linux/mfd/core.h"
+#include <linux/mfd/core.h>
 #include <linux/mfd/mt6363/core.h>
 #include <linux/mfd/mt6363/registers.h>
 #include <linux/mfd/mt6368/core.h>

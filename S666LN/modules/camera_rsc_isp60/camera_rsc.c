@@ -73,7 +73,7 @@
 #include "mach/pseudo_m4u.h"
 #include <smi_public.h>
 #endif
-#include "../engine_request.h"
+#include "engine_request.h"
 
 #define RSC_PMQOS_EN
 

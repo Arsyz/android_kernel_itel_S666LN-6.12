@@ -8,7 +8,7 @@
 #include <linux/cpumask.h>
 #include <linux/percpu.h>
 #include <sched/sched.h>
-#include "cpufreq.h"
+#include <linux/cpufreq.h>
 #include "sugov_types.h"
 #include "mtk_unified_power.h"
 #include "common.h"

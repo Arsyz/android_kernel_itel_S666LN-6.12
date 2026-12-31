@@ -18,10 +18,11 @@ void fscmd_trace_sys_exit(void *data,
 
 void fscmd_trace_f2fs_write_checkpoint(void *data,
 		struct super_block *sb,
-		int reason, char *msg);
+		int reason, u16 phase);
 
 void fscmd_trace_f2fs_gc_begin(void *data,
-		struct super_block *sb, bool sync, bool background,
+		struct super_block *sb, int gc_type, bool no_bg_gc,
+		unsigned int nr_free_secs,
 		long long dirty_nodes, long long dirty_dents,
 		long long dirty_imeta, unsigned int free_sec,
 		unsigned int free_seg, int reserved_seg,

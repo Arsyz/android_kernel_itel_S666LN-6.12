@@ -145,3 +145,4 @@ tkcore.ko
 spi_mt65xx.ko
 td4160.ko
 focaltech_noflash_common.ko
+mcDrvModule.ko

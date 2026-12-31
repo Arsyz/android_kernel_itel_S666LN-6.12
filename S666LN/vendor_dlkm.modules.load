@@ -60,7 +60,6 @@ mtk_btcvsd.ko
 nvmem_mt635x_efuse.ko
 spmtwam.ko
 subaf.ko
-task_turbo.ko
 gz_irq_mod.ko
 gz_log_mod.ko
 gz_virtio_mod.ko
@@ -148,7 +147,6 @@ mtk_perf_ioctl.ko
 S666LN_ufs_screen.ko
 clk_disable_unused.ko
 mtk_pm_domain_disable_unused.ko
-hiber.ko
 sec.ko
 fair.ko
 mii.ko

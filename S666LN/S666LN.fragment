@@ -190,3 +190,9 @@ CONFIG_CFI_ICALL_NORMALIZE_INTEGERS=y
 # KernelSU reads the KMI from the android17 part of the name
 CONFIG_LOCALVERSION="-android18-Areshim"
 # CONFIG_LOCALVERSION_AUTO is not set
+
+# android18-7.3 enables only the Rust binder, which needs a Rust toolchain.
+CONFIG_ANDROID_BINDER_IPC=y
+CONFIG_ANDROID_BINDERFS=y
+CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"
+

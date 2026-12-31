@@ -1365,7 +1365,7 @@ int mtk_gether_register_netdev(struct net_device *net)
 {
 	struct eth_dev *dev;
 	struct usb_gadget *g;
-	struct sockaddr sa;
+	struct sockaddr_storage sa;
 	int status;
 
 	if (!net->dev.parent)
@@ -1385,8 +1385,8 @@ int mtk_gether_register_netdev(struct net_device *net)
 		 */
 		netif_carrier_off(net);
 	}
-	sa.sa_family = net->type;
-	memcpy(sa.sa_data, dev->dev_mac, ETH_ALEN);
+	sa.ss_family = net->type;
+	memcpy(sa.__data, dev->dev_mac, ETH_ALEN);
 	rtnl_lock();
 	status = dev_set_mac_address(net, &sa, NULL);
 	rtnl_unlock();

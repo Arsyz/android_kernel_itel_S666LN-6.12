@@ -608,7 +608,7 @@ static void mpam_hook_switch(void __always_unused *data,
 }
 
 static void mpam_task_newtask(void __always_unused *data,
-				struct task_struct *p, unsigned long clone_flags)
+				struct task_struct *p, u64 clone_flags)
 {
 	p->android_vendor_data1[1] = NCT_PARTID; /* partid */
 	p->android_vendor_data1[2] = GROUP_RANK; /* rank */

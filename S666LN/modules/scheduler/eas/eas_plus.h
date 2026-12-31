@@ -80,7 +80,7 @@ extern void task_check_for_rotation(struct rq *src_rq);
 extern void rotat_after_enqueue_task(void *data, struct rq *rq, struct task_struct *p);
 extern void rotat_task_stats(void *data, struct task_struct *p);
 extern void rotat_task_newtask(void __always_unused *data, struct task_struct *p,
-				unsigned long clone_flags);
+				u64 clone_flags);
 #endif
 extern bool check_freq_update_for_time(struct update_util_data *hook, u64 time);
 extern void mtk_hook_after_enqueue_task(void *data, struct rq *rq,

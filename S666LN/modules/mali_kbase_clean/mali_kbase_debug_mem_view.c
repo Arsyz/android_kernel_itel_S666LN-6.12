@@ -204,7 +204,7 @@ static int debug_mem_open(struct inode *i, struct file *file)
 	struct debug_mem_data *mem_data;
 	int ret;
 
-	if (!atomic_long_inc_not_zero(&kctx->filp->f_count))
+	if (!file_ref_get(&kctx->filp->f_ref))
 		return -ENOENT;
 
 	ret = seq_open(file, &ops);

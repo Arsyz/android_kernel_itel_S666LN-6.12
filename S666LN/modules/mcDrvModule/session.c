@@ -172,7 +172,7 @@ static struct file *mc_get_task_exe_file(struct task_struct *task)
 	if (mm) {
 		rcu_read_lock();
 		exe_file = rcu_dereference(mm->exe_file);
-		if (exe_file && !atomic_long_inc_not_zero(&exe_file->f_count))
+		if (exe_file && !file_ref_get(&exe_file->f_ref))
 			exe_file = NULL;
 		rcu_read_unlock();
 		mmput(mm);

@@ -3407,7 +3407,8 @@ static int mtk_dp_conn_get_modes(struct drm_connector *conn)
 
 		/* driver figures it out in this case */
 		conn->display_info.bpc = 8;
-		conn->display_info.color_formats = DRM_COLOR_FORMAT_RGB444;
+		conn->display_info.color_formats =
+			BIT(DRM_OUTPUT_COLOR_FORMAT_RGB444);
 		conn->display_info.cea_rev = 0;
 		conn->display_info.max_tmds_clock = 0;
 		conn->display_info.dvi_dual = false;

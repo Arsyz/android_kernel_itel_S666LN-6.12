@@ -60,7 +60,7 @@ static int switch_get_charger_type(struct tran_usb_switch *sw)
 
 	if (IS_ERR_OR_NULL(sw->chg_psy)) {
 		SW_LOG("%s retry to get chg_psy\n", __func__);
-		sw->chg_psy = devm_power_supply_get_by_phandle(sw->dev, "charger");
+		sw->chg_psy = devm_power_supply_get_by_reference(sw->dev, "charger");
 	}
 	if (IS_ERR_OR_NULL(sw->chg_psy)) {
 		SW_LOG("%s Couldn't get chg_psy\n", __func__);
@@ -83,7 +83,7 @@ static int switch_get_usb_type(struct tran_usb_switch *sw)
 
 	if (IS_ERR_OR_NULL(sw->chg_psy)) {
 		SW_LOG("%s retry to get chg_psy\n", __func__);
-		sw->chg_psy = devm_power_supply_get_by_phandle(sw->dev, "charger");
+		sw->chg_psy = devm_power_supply_get_by_reference(sw->dev, "charger");
 	}
 	if (IS_ERR_OR_NULL(sw->chg_psy)) {
 		SW_LOG("%s Couldn't get chg_psy\n", __func__);

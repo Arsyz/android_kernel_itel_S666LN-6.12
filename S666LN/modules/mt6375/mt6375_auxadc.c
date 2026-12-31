@@ -447,7 +447,7 @@ static int auxadc_handle_vbat0(struct mt6375_priv *priv, bool is_vbat0)
 	}
 	/* notify gauge & charger */
 	if (!chg_psy)
-		chg_psy = devm_power_supply_get_by_phandle(priv->dev, "charger");
+		chg_psy = devm_power_supply_get_by_reference(priv->dev, "charger");
 	if (chg_psy) {
 		val.intval = is_vbat0 ? true : false;
 		ret = power_supply_set_property(chg_psy,

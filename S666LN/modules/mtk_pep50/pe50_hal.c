@@ -250,7 +250,7 @@ int pe50_hal_init_hardware(struct chg_alg_device *alg, const char **support_ta, 
 		data->is_dvchg_exist[PE50_DVCHG_SLAVE] = true;
 	alg->driver_hal_data = hal;
 	hal->dev = info->dev;
-	hal->bat_psy = devm_power_supply_get_by_phandle(info->dev, "gauge");
+	hal->bat_psy = devm_power_supply_get_by_reference(info->dev, "gauge");
 	hal->pd_check_ready_cnt = 0;
 	PE50_INFO("successfully\n");
 	return 0;
@@ -319,7 +319,7 @@ static int pe50_get_tbat(struct chg_alg_device *alg)
 	int temp;
 
 	if (IS_ERR_OR_NULL(hal->bat_psy))
-		hal->bat_psy = devm_power_supply_get_by_phandle(hal->dev, "gauge");
+		hal->bat_psy = devm_power_supply_get_by_reference(hal->dev, "gauge");
 	if (IS_ERR_OR_NULL(hal->bat_psy)) {
 		PE50_ERR("%s Couldn't get bat_psy\n", __func__);
 		temp = 27;
@@ -384,7 +384,7 @@ int pe50_hal_get_soc(struct chg_alg_device *alg, u32 *soc)
 	int ret, val;
 
 	if (IS_ERR_OR_NULL(hal->bat_psy))
-		hal->bat_psy = devm_power_supply_get_by_phandle(hal->dev, "gauge");
+		hal->bat_psy = devm_power_supply_get_by_reference(hal->dev, "gauge");
 	if (IS_ERR_OR_NULL(hal->bat_psy)) {
 		PE50_ERR("%s Couldn't get bat_psy\n", __func__);
 		val = 50;

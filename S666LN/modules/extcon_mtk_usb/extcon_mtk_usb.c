@@ -297,7 +297,7 @@ static int mtk_usb_extcon_probe(struct platform_device *pdev)
 	}
 	dev_info(dev, "DBG tcpc ok\n");
 
-	extcon->chg_psy = devm_power_supply_get_by_phandle(dev, "charger");
+	extcon->chg_psy = devm_power_supply_get_by_reference(dev, "charger");
 	if (IS_ERR(extcon->chg_psy))
 		return dev_err_probe(dev, PTR_ERR(extcon->chg_psy),
 				     "no charger power supply\n");

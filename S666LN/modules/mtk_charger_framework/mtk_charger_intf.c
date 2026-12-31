@@ -71,7 +71,7 @@ int get_uisoc(struct mtk_charger *info)
 
 	if (bat_psy == NULL || IS_ERR(bat_psy)) {
 		chr_err("%s retry to get bat_psy\n", __func__);
-		bat_psy = devm_power_supply_get_by_phandle(&info->pdev->dev, "gauge");
+		bat_psy = devm_power_supply_get_by_reference(&info->pdev->dev, "gauge");
 		info->bat_psy = bat_psy;
 	}
 
@@ -99,7 +99,7 @@ int get_battery_voltage(struct mtk_charger *info)
 
 	if (bat_psy == NULL || IS_ERR(bat_psy)) {
 		chr_err("%s retry to get bat_psy\n", __func__);
-		bat_psy = devm_power_supply_get_by_phandle(&info->pdev->dev, "gauge");
+		bat_psy = devm_power_supply_get_by_reference(&info->pdev->dev, "gauge");
 		info->bat_psy = bat_psy;
 	}
 
@@ -128,7 +128,7 @@ int get_battery_temperature(struct mtk_charger *info)
 
 	if (bat_psy == NULL || IS_ERR(bat_psy)) {
 		chr_err("%s retry to get bat_psy\n", __func__);
-		bat_psy = devm_power_supply_get_by_phandle(&info->pdev->dev, "gauge");
+		bat_psy = devm_power_supply_get_by_reference(&info->pdev->dev, "gauge");
 		info->bat_psy = bat_psy;
 	}
 
@@ -163,7 +163,7 @@ int get_battery_current(struct mtk_charger *info)
 
 	if (bat_psy == NULL || IS_ERR(bat_psy)) {
 		chr_err("%s retry to get bat_psy\n", __func__);
-		bat_psy = devm_power_supply_get_by_phandle(&info->pdev->dev, "gauge");
+		bat_psy = devm_power_supply_get_by_reference(&info->pdev->dev, "gauge");
 		info->bat_psy = bat_psy;
 	}
 
@@ -274,7 +274,7 @@ bool is_battery_exist(struct mtk_charger *info)
 
 	if (bat_psy == NULL || IS_ERR(bat_psy)) {
 		chr_err("%s retry to get bat_psy\n", __func__);
-		bat_psy = devm_power_supply_get_by_phandle(&info->pdev->dev, "gauge");
+		bat_psy = devm_power_supply_get_by_reference(&info->pdev->dev, "gauge");
 		info->bat_psy = bat_psy;
 	}
 
@@ -303,7 +303,7 @@ bool is_charger_exist(struct mtk_charger *info)
 
 	if (chg_psy == NULL || IS_ERR(chg_psy)) {
 		chr_err("%s retry to get chg_psy\n", __func__);
-		chg_psy = devm_power_supply_get_by_phandle(&info->pdev->dev, "charger");
+		chg_psy = devm_power_supply_get_by_reference(&info->pdev->dev, "charger");
 		info->chg_psy = chg_psy;
 	}
 
@@ -333,7 +333,7 @@ int get_charger_type(struct mtk_charger *info)
 
 	if (chg_psy == NULL || IS_ERR(chg_psy)) {
 		chr_err("%s retry to get chg_psy\n", __func__);
-		chg_psy = devm_power_supply_get_by_phandle(&info->pdev->dev, "charger");
+		chg_psy = devm_power_supply_get_by_reference(&info->pdev->dev, "charger");
 		info->chg_psy = chg_psy;
 	}
 
@@ -374,7 +374,7 @@ int get_usb_type(struct mtk_charger *info)
 
 	if (chg_psy == NULL || IS_ERR(chg_psy)) {
 		chr_err("%s retry to get chg_psy\n", __func__);
-		chg_psy = devm_power_supply_get_by_phandle(&info->pdev->dev,
+		chg_psy = devm_power_supply_get_by_reference(&info->pdev->dev,
 						       "charger");
 		info->chg_psy = chg_psy;
 	}

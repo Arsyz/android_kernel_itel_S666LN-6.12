@@ -535,7 +535,7 @@ static int mtk_ctd_probe(struct platform_device *pdev)
 		}
 	}
 
-	mci->bc12_psy = devm_power_supply_get_by_phandle(&pdev->dev,
+	mci->bc12_psy = devm_power_supply_get_by_reference(&pdev->dev,
 							"bc12");
 	if (IS_ERR(mci->bc12_psy)) {
 		dev_notice(&pdev->dev, "Failed to get charger psy, no device\n");

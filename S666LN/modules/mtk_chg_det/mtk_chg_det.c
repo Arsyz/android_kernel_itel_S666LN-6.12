@@ -297,7 +297,7 @@ static int mtk_chr_det_probe(struct platform_device *pdev)
 		}
 	}
 
-	info->bc12_psy = devm_power_supply_get_by_phandle(dev, "bc12");
+	info->bc12_psy = devm_power_supply_get_by_reference(dev, "bc12");
 	if (!info->bc12_psy) {
 		pr_notice("%s: bc12_psy not ready yet, deferring\n", __func__);
 		return -EPROBE_DEFER;

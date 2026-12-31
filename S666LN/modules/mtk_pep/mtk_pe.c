@@ -163,7 +163,7 @@ static int pe_hal_get_ibat(struct chg_alg_device *alg)
 		return -EINVAL;
 	if (IS_ERR_OR_NULL(pe->bat_psy)) {
 		pr_notice("%s retry to get pe->bat_psy\n", __func__);
-		pe->bat_psy = devm_power_supply_get_by_phandle(&pe->pdev->dev, "gauge");
+		pe->bat_psy = devm_power_supply_get_by_reference(&pe->pdev->dev, "gauge");
 	}
 	if (IS_ERR_OR_NULL(pe->bat_psy)) {
 		pr_notice("%s Couldn't get bat_psy\n", __func__);
@@ -182,7 +182,7 @@ static int pe_hal_get_uisoc(struct chg_alg_device *alg)
 		return -EINVAL;
 	if (IS_ERR_OR_NULL(pe->bat_psy)) {
 		pr_notice("%s retry to get pe->bat_psy\n", "pe_hal_get_uisoc");
-		pe->bat_psy = devm_power_supply_get_by_phandle(&pe->pdev->dev, "gauge");
+		pe->bat_psy = devm_power_supply_get_by_reference(&pe->pdev->dev, "gauge");
 	}
 	if (IS_ERR_OR_NULL(pe->bat_psy)) {
 		pr_notice("%s Couldn't get bat_psy\n", "pe_hal_get_uisoc");
@@ -813,7 +813,7 @@ static int mtk_pe_probe(struct platform_device *pdev)
 	pe_read_u32(np, "vbat_threshold", &pe->vbat_threshold, -1,
 		    "use default VBAT_THRESHOLD");
 
-	pe->bat_psy = devm_power_supply_get_by_phandle(&pdev->dev, "gauge");
+	pe->bat_psy = devm_power_supply_get_by_reference(&pdev->dev, "gauge");
 	if (IS_ERR_OR_NULL(pe->bat_psy))
 		PE_LOG(0, "%s: devm power fail to get bat_psy\n", __func__);
 

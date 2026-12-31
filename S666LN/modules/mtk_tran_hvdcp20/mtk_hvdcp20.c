@@ -179,7 +179,7 @@ static int hvdcp20_hal_get_vbat(struct chg_alg_device *alg)
 
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		HVDCP20_LOG("%s retry to get pe2->bat_psy\n", __func__);
-		pe2->bat_psy = devm_power_supply_get_by_phandle(&pe2->pdev->dev, "gauge");
+		pe2->bat_psy = devm_power_supply_get_by_reference(&pe2->pdev->dev, "gauge");
 	}
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		HVDCP20_LOG("%s Couldn't get bat_psy\n", __func__);
@@ -199,7 +199,7 @@ static int hvdcp20_hal_get_uisoc(struct chg_alg_device *alg)
 	if (!pe2)
 		return -ENODEV;
 	if (IS_ERR_OR_NULL(pe2->bat_psy))
-		pe2->bat_psy = devm_power_supply_get_by_phandle(&pe2->pdev->dev, "gauge");
+		pe2->bat_psy = devm_power_supply_get_by_reference(&pe2->pdev->dev, "gauge");
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		HVDCP20_LOG("%s Couldn't get bat_psy\n", __func__);
 		return 50;
@@ -218,7 +218,7 @@ static int hvdcp20_hal_get_ibat(struct chg_alg_device *alg)
 		return -EINVAL;
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		HVDCP20_LOG("%s retry to get pe2->bat_psy\n", __func__);
-		pe2->bat_psy = devm_power_supply_get_by_phandle(&pe2->pdev->dev, "gauge");
+		pe2->bat_psy = devm_power_supply_get_by_reference(&pe2->pdev->dev, "gauge");
 	}
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		HVDCP20_LOG("%s Couldn't get bat_psy\n", __func__);
@@ -1350,7 +1350,7 @@ static int mtk_hvdcp20_probe(struct platform_device *pdev)
 	pe2->ta_vchr_target = HVDCP20_VBUS_5V;
 	pe2->idx = -1;
 	pe2->vbus_prev = HVDCP20_VBUS_5V;
-	pe2->bat_psy = devm_power_supply_get_by_phandle(&pdev->dev, "gauge");
+	pe2->bat_psy = devm_power_supply_get_by_reference(&pdev->dev, "gauge");
 	if (IS_ERR_OR_NULL(pe2->bat_psy))
 		HVDCP20_LOG("%s: devm power fail to get bat_psy\n", __func__);
 

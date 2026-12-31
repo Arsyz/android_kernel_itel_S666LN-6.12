@@ -173,7 +173,7 @@ static int tc30_hal_get_vbat(struct chg_alg_device *alg)
 
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		TC30_LOG("%s retry to get pe2->bat_psy\n", __func__);
-		pe2->bat_psy = devm_power_supply_get_by_phandle(&pe2->pdev->dev, "gauge");
+		pe2->bat_psy = devm_power_supply_get_by_reference(&pe2->pdev->dev, "gauge");
 	}
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		TC30_LOG("%s Couldn't get bat_psy\n", __func__);
@@ -193,7 +193,7 @@ static int tc30_hal_get_uisoc(struct chg_alg_device *alg)
 	if (!pe2)
 		return -ENODEV;
 	if (IS_ERR_OR_NULL(pe2->bat_psy))
-		pe2->bat_psy = devm_power_supply_get_by_phandle(&pe2->pdev->dev, "gauge");
+		pe2->bat_psy = devm_power_supply_get_by_reference(&pe2->pdev->dev, "gauge");
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		TC30_LOG("%s Couldn't get bat_psy\n", __func__);
 		return 50;
@@ -212,7 +212,7 @@ static int tc30_hal_get_ibat(struct chg_alg_device *alg)
 		return -EINVAL;
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		TC30_LOG("%s retry to get pe2->bat_psy\n", __func__);
-		pe2->bat_psy = devm_power_supply_get_by_phandle(&pe2->pdev->dev, "gauge");
+		pe2->bat_psy = devm_power_supply_get_by_reference(&pe2->pdev->dev, "gauge");
 	}
 	if (IS_ERR_OR_NULL(pe2->bat_psy)) {
 		TC30_LOG("%s Couldn't get bat_psy\n", __func__);
@@ -1280,7 +1280,7 @@ static int mtk_tc30_probe(struct platform_device *pdev)
 	pe2->ta_vchr_target = TC30_VBUS_5V;
 	pe2->idx = -1;
 	pe2->vbus_prev = TC30_VBUS_5V;
-	pe2->bat_psy = devm_power_supply_get_by_phandle(&pdev->dev, "gauge");
+	pe2->bat_psy = devm_power_supply_get_by_reference(&pdev->dev, "gauge");
 	if (IS_ERR_OR_NULL(pe2->bat_psy))
 		TC30_LOG("%s: devm power fail to get bat_psy\n", __func__);
 

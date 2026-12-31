@@ -285,7 +285,7 @@ static bool pe5_get_charger_type(struct pe50_algo_info *info)
 	data = info->data;
 	if (IS_ERR_OR_NULL(info->psy)) {
 		PE50_ERR("%s retry to get info->chg_psy\n", __func__);
-		info->psy = devm_power_supply_get_by_phandle(info->dev, "charger");
+		info->psy = devm_power_supply_get_by_reference(info->dev, "charger");
 	}
 	if (IS_ERR_OR_NULL(info->psy)) {
 		PE50_ERR("%s Couldn't get info->chg_psy\n", __func__);
@@ -2693,7 +2693,7 @@ calibrated:
 	}
 	if (IS_ERR_OR_NULL(info->psy)) {
 		PE50_ERR("retry to get info->psy\n");
-		info->psy = devm_power_supply_get_by_phandle(info->dev, "charger");
+		info->psy = devm_power_supply_get_by_reference(info->dev, "charger");
 	}
 	power_supply_changed(info->psy);
 	data->err_retry_cnt = 0;
@@ -4517,7 +4517,7 @@ static int pe50_probe(struct platform_device *pdev)
 	}
 	info->alg->driver_data = info;
 
-	info->psy = devm_power_supply_get_by_phandle(info->dev, "charger");
+	info->psy = devm_power_supply_get_by_reference(info->dev, "charger");
 	info->nb.notifier_call = pe5_psy_notifier_cb;
 	info->chg_in = false;
 	power_supply_reg_notifier(&info->nb);

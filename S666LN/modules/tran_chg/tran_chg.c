@@ -114,7 +114,7 @@ static int tran_get_uisoc(struct mtk_charger *info)
 
 	if (!*psy || IS_ERR(*psy)) {
 		pr_err("%s retry to get bat_psy\n", "tran_get_uisoc");
-		*psy = devm_power_supply_get_by_phandle(
+		*psy = devm_power_supply_get_by_reference(
 			&TRAN_MC(info, struct platform_device *, MC_PDEV)->dev,
 			"gauge");
 	}

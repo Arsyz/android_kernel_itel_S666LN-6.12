@@ -224,7 +224,7 @@ static bool pe4_hal_bat_psy_ok(struct mtk_pe4 *pe4, const char *who)
 {
 	if (IS_ERR_OR_NULL(pe4->bat_psy)) {
 		pr_notice("%s retry to get pe4->bat_psy\n", who);
-		pe4->bat_psy = devm_power_supply_get_by_phandle(&pe4->pdev->dev, "gauge");
+		pe4->bat_psy = devm_power_supply_get_by_reference(&pe4->pdev->dev, "gauge");
 	}
 	if (IS_ERR_OR_NULL(pe4->bat_psy)) {
 		pr_notice("%s Couldn't get bat_psy\n", who);
@@ -1544,7 +1544,7 @@ static int mtk_pe4_probe(struct platform_device *pdev)
 	pe4_read_u32(np, "slave_mivr_diff", &pe4->slave_mivr_diff, PE4_SLAVE_MIVR_DIFF);
 	pe4_read_u32(np, "vbat_threshold", &pe4->vbat_threshold, -1);
 
-	pe4->bat_psy = devm_power_supply_get_by_phandle(&pdev->dev, "gauge");
+	pe4->bat_psy = devm_power_supply_get_by_reference(&pdev->dev, "gauge");
 	if (IS_ERR_OR_NULL(pe4->bat_psy))
 		PE4_LOG(0, "%s: devm power fail to get bat_psy\n", "mtk_pe4_probe");
 

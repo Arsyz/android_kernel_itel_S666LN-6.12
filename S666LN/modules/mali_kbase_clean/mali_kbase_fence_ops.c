@@ -42,17 +42,10 @@ kbase_fence_enable_signaling(struct dma_fence *fence)
 	return true;
 }
 
-static void
-kbase_fence_fence_value_str(struct dma_fence *fence, char *str, int size)
-{
-	snprintf(str, size, "%llu", fence->seqno);
-}
-
 const struct dma_fence_ops kbase_fence_ops = {
 	.wait = dma_fence_default_wait,
 	.get_driver_name = kbase_fence_get_driver_name,
 	.get_timeline_name = kbase_fence_get_timeline_name,
 	.enable_signaling = kbase_fence_enable_signaling,
-	.fence_value_str = kbase_fence_fence_value_str
 };
 

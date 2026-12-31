@@ -79,9 +79,14 @@ static const char *const aw87xxx_monitor_switch[] = {"Disable", "Enable"};
 static const char *const aw87xxx_spin_switch[] = {"spin_0", "spin_90",
 					 "spin_180", "spin_270"};
 #ifdef AW_KERNEL_VER_OVER_4_19_1
+static void aw_unregister_component(struct device *dev)
+{
+	snd_soc_unregister_component(dev);
+}
+
 static struct aw_componet_codec_ops aw_componet_codec_ops = {
 	.add_codec_controls = snd_soc_add_component_controls,
-	.unregister_codec = snd_soc_unregister_component,
+	.unregister_codec = aw_unregister_component,
 };
 #else
 static struct aw_componet_codec_ops aw_componet_codec_ops = {

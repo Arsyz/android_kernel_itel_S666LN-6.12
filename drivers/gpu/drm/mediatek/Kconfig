@@ -57,3 +57,10 @@ config DRM_MEDIATEK_HDMI_V2
 	  This driver can also be built as a module. If so, the HDMIv2
 	  module will be called "mtk_hdmi_v2", and the DDCv2 module
 	  will be called "mtk_hdmi_ddc_v2".
+
+config DRM_MEDIATEK_HELPERS
+	tristate "DRM display and GEM-DMA helpers for the out-of-tree MediaTek display driver"
+	depends on DRM
+	select DRM_DISPLAY_HELPER
+	select DRM_DISPLAY_DP_HELPER
+	select DRM_GEM_DMA_HELPER

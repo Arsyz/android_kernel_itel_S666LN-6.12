@@ -128,7 +128,7 @@ static void esdcheck_func(struct work_struct *work)
 		fts_esdcheck_tp_reset(ts_data);
 
 requeue:
-	queue_delayed_work_on(0x20, ts_data->ts_workqueue, &ts_data->esdcheck_work, 0xfa);
+	queue_delayed_work(ts_data->ts_workqueue, &ts_data->esdcheck_work, 0xfa);
 }
 
 void fts_esdcheck_switch(struct fts_ts_data *ts_data, bool enable)
@@ -145,7 +145,7 @@ void fts_esdcheck_switch(struct fts_ts_data *ts_data, bool enable)
 		fts_esdcheck_data.flow_cnt_same = 0;
 		fts_esdcheck_data.stopped = 0;
 		fts_esdcheck_data.gesture_hold = 0;
-		queue_delayed_work_on(0x20, ts_data->ts_workqueue, &ts_data->esdcheck_work, 0xfa);
+		queue_delayed_work(ts_data->ts_workqueue, &ts_data->esdcheck_work, 0xfa);
 	}
 }
 

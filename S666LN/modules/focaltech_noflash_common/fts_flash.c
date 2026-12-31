@@ -326,8 +326,10 @@ static int fts_dram_write_ecc(const u8 *fw, u32 fw_len)
 		return 0;
 	}
 	pram_field = (fw[0x100] << 8) | fw[0x101];
-	dram = fw + pram_field * s->word_unit;
 	dram_len = dram_field * s->word_unit;
+	if ((pram_field + dram_field) * s->word_unit > min(fw_len, s->max_len))
+		return -EINVAL;
+	dram = fw + pram_field * s->word_unit;
 	FTS_INFO("dram buf length in fact:%d,offset:%d", dram_len, pram_field * s->word_unit);
 
 	ret = fts_dpram_write(0, dram, dram_len, false);
@@ -361,6 +363,8 @@ static int fts_pram_write_ecc(const u8 *fw, u32 fw_len)
 		return -EINVAL;
 	}
 	pram_len = pram_field * s->word_unit;
+	if (pram_len > fw_len)
+		return -EINVAL;
 	FTS_INFO("pram app length in fact:%d", pram_len);
 
 	ret = s->pram_direct ? fts_dpram_write_pe(fw, pram_len) : fts_dpram_write(0, fw, pram_len, true);
@@ -383,7 +387,7 @@ int fts_fw_write_start(const u8 *buf, u32 len, bool need_reset)
 	int ret;
 
 	FTS_INFO("begin to write and start fw(bin len:%d)", len);
-	if (!fts_upg_valid(__func__))
+	if (!buf || len < 0x120 || !fts_upg_valid(__func__))
 		return -EINVAL;
 	ts_data = fwupgrade->ts_data;
 	ts_data->boot_mode = 0;
@@ -468,7 +472,7 @@ int fts_fw_download(const u8 *fw, u32 len)
 
 static void fts_fw_name(char *name, size_t sz)
 {
-	snprintf(name, sz, "%s_0%d.bin", "focaltech_ts_fw", fts_tran_supplier_id());
+	strscpy(name, "ft8057s_dpt_fw.bin", sz);
 }
 
 /* download after a power cycle / resume: re-sends the app, gesture app when going into gesture mode */
@@ -494,13 +498,16 @@ int fts_fw_resume(bool need_reset, int mode)
 	}
 
 	fts_fw_name(name, sizeof(name));
-	ret = request_firmware(&fw, name, ts_data->dev);
-	if (ret == 0) {
+	/* Both screen transitions use the same image cached at probe. */
+	if (ts_data->pdata->fw_three_in_one && (mode == 1 || mode == 2)) {
+		buf = fwupgrade->fw;
+		len = fwupgrade->fw_length;
+	} else if (!request_firmware(&fw, name, ts_data->dev)) {
 		FTS_INFO("firmware(%s) request successfully", name);
 		buf = fw->data;
 		len = fw->size;
 	} else {
-		FTS_ERROR("%s:firmware(%s) request fail,ret=%d\n", __func__, name, ret);
+		FTS_ERROR("%s:firmware(%s) request failed\n", __func__, name);
 		FTS_INFO("download fw from bootimage");
 		buf = fwupgrade->fw;
 		len = fwupgrade->fw_length;
@@ -516,7 +523,7 @@ int fts_fw_resume(bool need_reset, int mode)
 		offset = set_nf()->max_len * 2;
 		if (offset >= len) {
 			FTS_INFO("not support gesture-app");
-			ret = 0;
+			ret = ts_data->pdata->fw_three_in_one ? -EINVAL : 0;
 			goto out;
 		}
 	} else {
@@ -541,7 +548,7 @@ int fts_fw_resume(bool need_reset, int mode)
 			break;
 		}
 	}
-	if (!ret)
+	if (!ret && mode != 1)
 		fts_fw_esd_start(ts_data);
 	if (!irq_was_off)
 		fts_irq_enable();
@@ -648,7 +655,7 @@ int fts_enter_test_environment(bool test_state)
 			return -EIO;
 		}
 		FTS_INFO("fw download times:%d", i);
-		if (!fts_fw_write_start(fwupgrade->fw + offset, fwupgrade->fw_length, true))
+		if (!fts_fw_write_start(fwupgrade->fw + offset, fwupgrade->fw_length - offset, true))
 			break;
 	}
 	ts_data->fw_loading = false;
@@ -746,6 +753,11 @@ static void fts_fwupg_work(struct work_struct *work)
 	}
 	FTS_INFO("firmware(%s) request successfully", name);
 
+	if (fw->size < 0x120) {
+		FTS_ERROR("fw file too short: %zu", fw->size);
+		release_firmware(fw);
+		goto fail;
+	}
 	buf = vmalloc(fw->size);
 	if (!buf) {
 		FTS_ERROR("fw buffer vmalloc fail");
@@ -760,11 +772,6 @@ static void fts_fwupg_work(struct work_struct *work)
 	release_firmware(fw);
 
 	FTS_INFO("upgrade fw file len:%d", fwupgrade->fw_length);
-	if (fwupgrade->fw_length < 0x120) {
-		FTS_ERROR("fw file len(%d) fail", fwupgrade->fw_length);
-		FTS_ERROR("get file fail, can't upgrade");
-		goto fail;
-	}
 	if (ts_data->fw_loading) {
 		FTS_INFO("fw is loading, not download again");
 		return;
@@ -836,9 +843,9 @@ int fts_fwupg_init(struct fts_ts_data *ts_data)
 
 	fwupgrade->ts_data = ts_data;
 	INIT_WORK(&ts_data->fwupg_work, fts_fwupg_work);
-	queue_work_on(0x20, ts_data->ts_workqueue, &ts_data->fwupg_work);
+	queue_work(ts_data->ts_workqueue, &ts_data->fwupg_work);
 	INIT_WORK(&ts_data->initupg_work, fts_initupg_work);
-	queue_work_on(0x20, ts_data->ts_workqueue, &ts_data->initupg_work);
+	queue_work(ts_data->ts_workqueue, &ts_data->initupg_work);
 	return 0;
 }
 

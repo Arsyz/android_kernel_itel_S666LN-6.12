@@ -47,7 +47,8 @@
 #define FTS_MAX_KEYS			4
 #define FTS_MAX_COMPATIBLE_TYPE		4
 #define FTS_TOUCH_DATA_LEN		0x1000
-#define FTS_BUS_BUF_SIZE		0x1000
+/* Firmware writes carry up to 0x7ff0 bytes plus command and framing. */
+#define FTS_BUS_BUF_SIZE		0x8000
 #define FTS_ONE_TCH_LEN_SPI		6	/* bus type 2: 6 bytes per point */
 #define FTS_SPI_BUS			2
 #define FTS_I2C_BUS			1
@@ -77,6 +78,7 @@ struct fts_ts_platform_data {
 	int reset_gpio;			/* 0x08 */
 	u32 reset_gpio_flags;		/* 0x0c */
 	bool have_key;			/* 0x10 */
+	bool fw_three_in_one;		/* 0x11: normal, test and gesture applications */
 	u32 key_number;			/* 0x14 */
 	u32 keys[FTS_MAX_KEYS];		/* 0x18 */
 	u32 key_y_coords[FTS_MAX_KEYS];	/* 0x28 */
@@ -178,6 +180,7 @@ struct fts_ts_data {
 	bool glove_mode, cover_mode, charger_mode;
 	bool esdcheck_support;
 	bool gesture_support;
+	bool restore_normal_fw;
 	bool ta_mode;			/* touch analysis */
 	bool pen_hover;
 	int irq;
@@ -266,6 +269,7 @@ int fts_gesture_readdata(struct fts_ts_data *ts_data, u8 *data);
 void fts_gesture_recovery(struct fts_ts_data *ts_data);
 int fts_gesture_suspend(struct fts_ts_data *ts_data);
 int fts_gesture_resume(struct fts_ts_data *ts_data);
+void fts_gesture_input_caps(struct input_dev *input);
 int fts_gesture_init(struct fts_ts_data *ts_data);
 int fts_gesture_exit(struct fts_ts_data *ts_data);
 

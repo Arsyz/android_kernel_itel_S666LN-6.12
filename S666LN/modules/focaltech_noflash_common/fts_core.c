@@ -9,9 +9,9 @@ struct fts_ts_data *fts_data;
 extern struct spi_driver fts_ts_spi_driver;
 extern int fts_test_init(struct fts_ts_data *ts_data);
 
-/* chip identification of the FT8725 (fts_get_ic_information) */
-#define FTS_CHIP_ID_H	0x87
-#define FTS_CHIP_ID_L	0x25
+/* FT8057S ROM ID and IC type from the Transsion no-flash chip table. */
+#define FTS_CHIP_ID_H	0x80
+#define FTS_CHIP_ID_L	0x57
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                            */
@@ -60,7 +60,7 @@ int fts_reset_proc(int hdelayms)
 {
 	FTS_DEBUG("tp reset");
 	gpiod_direction_output_raw(gpio_to_desc(fts_data->pdata->reset_gpio), 0);
-	msleep(1);
+	usleep_range(2000, 2500);
 	gpiod_direction_output_raw(gpio_to_desc(fts_data->pdata->reset_gpio), 1);
 	if (hdelayms)
 		msleep(hdelayms);
@@ -420,12 +420,13 @@ irqreturn_t fts_irq_handler(int irq, void *data)
 	bool parse = true;
 	int ret;
 
-	if (ts_data->suspended)
-		pm_wakeup_dev_event(ts_data->input_dev->dev.parent, 2000, 0);
+	/* device_init_wakeup() attaches the source to mtk-tpd, not spi0.0. */
+	if (ts_data->suspended && ts_data->gesture_support)
+		pm_wakeup_dev_event(&ts_data->input_dev->dev, 2000, false);
 
 	ts_data->intr_jiffies = jiffies;
 	if (ts_data->prc_support && !ts_data->prc_scheduled && !ts_data->suspended) {
-		queue_delayed_work_on(0x20, ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
+		queue_delayed_work(ts_data->ts_workqueue, &ts_data->prc_work, 0x32);
 		ts_data->prc_scheduled = true;
 	}
 
@@ -542,6 +543,7 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
 		FTS_ERROR("Unable to get display-coords");
 
 	pdata->have_key = of_property_read_bool(np, "focaltech,have-key");
+	pdata->fw_three_in_one = of_property_read_bool(np, "focaltech,fw-three-in-one");
 	if (pdata->have_key) {
 		ret = of_property_read_u32(np, "focaltech,key-number", &pdata->key_number);
 		if (ret < 0)
@@ -605,6 +607,7 @@ static int fts_input_init(struct fts_ts_data *ts_data)
 	__set_bit(EV_KEY, input->evbit);
 	__set_bit(BTN_TOUCH, input->keybit);
 	__set_bit(INPUT_PROP_DIRECT, input->propbit);
+	fts_gesture_input_caps(input);
 	fts_tran_set_input(input);
 
 	if (pdata->have_key) {
@@ -634,7 +637,10 @@ static int fts_gpio_configure(struct fts_ts_data *ts_data)
 	struct fts_ts_platform_data *pdata = ts_data->pdata;
 	int ret;
 
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200) {
+	if (pdata->irq_gpio < 0 || pdata->reset_gpio < 0)
+		return pdata->irq_gpio < 0 ? pdata->irq_gpio : pdata->reset_gpio;
+
+	if (gpio_is_valid(pdata->irq_gpio)) {
 		ret = gpio_request(pdata->irq_gpio, "fts_irq_gpio");
 		if (ret) {
 			FTS_ERROR("[GPIO]irq gpio request failed");
@@ -647,7 +653,7 @@ static int fts_gpio_configure(struct fts_ts_data *ts_data)
 		}
 	}
 
-	if (pdata->reset_gpio >= 0 && pdata->reset_gpio < 0x200) {
+	if (gpio_is_valid(pdata->reset_gpio)) {
 		ret = gpio_request(pdata->reset_gpio, "fts_reset_gpio");
 		if (ret) {
 			FTS_ERROR("[GPIO]reset gpio request failed");
@@ -663,13 +669,13 @@ static int fts_gpio_configure(struct fts_ts_data *ts_data)
 	return 0;
 
 err_irq:
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200)
+	if (gpio_is_valid(pdata->irq_gpio))
 		gpio_free(pdata->irq_gpio);
 err:
 	return ret;
 }
 
-/* noflash chips answer in boot mode right after a reset: boot-id command 0xAA55, id at reg 0x90 */
+/* FT8057S ROM: send 55 AA after reset, then read the ID at 90. */
 static int fts_get_ic_information(struct fts_ts_data *ts_data)
 {
 	u8 cmd[2], id[2] = { 0 };
@@ -678,12 +684,10 @@ static int fts_get_ic_information(struct fts_ts_data *ts_data)
 	ts_data->dummy_byte_valid = true;
 	for (cnt = 0; cnt < 3; cnt++) {
 		fts_reset_proc(0);
-		mdelay(12);
+		mdelay(12 + cnt * 8);
 
 		cmd[0] = 0x55;
 		cmd[1] = 0xaa;
-		cmd[0] = 0xaa;
-		cmd[1] = 0x55;
 		ret = fts_write(cmd, 2);
 		if (ret < 0) {
 			FTS_ERROR("start cmd write fail");
@@ -692,7 +696,7 @@ static int fts_get_ic_information(struct fts_ts_data *ts_data)
 		}
 		msleep(12);
 		cmd[0] = 0x90;
-		ret = fts_read(cmd, ts_data->dummy_byte_valid ? 1 : 4, id, 2);
+		ret = fts_read(cmd, 1, id, 2);
 		if (ret < 0 || !id[0] || !id[1]) {
 			FTS_ERROR("read boot id fail,read:0x%02x%02x", id[0], id[1]);
 			FTS_DEBUG("read boot id fail,retry:%d", cnt);
@@ -702,7 +706,7 @@ static int fts_get_ic_information(struct fts_ts_data *ts_data)
 		if (id[0] == FTS_CHIP_ID_H && (id[1] & 0x7f) == FTS_CHIP_ID_L) {
 			ts_data->chip_id_h = id[0];
 			ts_data->chip_id_l = id[1];
-			ts_data->ic_type = 0x29;
+			ts_data->ic_type = 0x28;
 			FTS_INFO("get ic information, chip id = 0x%02x%02x(cid type=0x%x)", FTS_CHIP_ID_H,
 				 FTS_CHIP_ID_L, ts_data->cid_type);
 			return 0;
@@ -842,9 +846,9 @@ int fts_ts_probe_entry(struct fts_ts_data *ts_data)
 	return 0;
 
 err_gpio:
-	if (pdata->reset_gpio >= 0 && pdata->reset_gpio < 0x200)
+	if (gpio_is_valid(pdata->reset_gpio))
 		gpio_free(pdata->reset_gpio);
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200)
+	if (gpio_is_valid(pdata->irq_gpio))
 		gpio_free(pdata->irq_gpio);
 err_buf:
 	kfree(ts_data->touch_buf);
@@ -880,14 +884,15 @@ int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 	fts_gesture_exit(ts_data);
 
 	free_irq(ts_data->irq, ts_data);
+	device_init_wakeup(&ts_data->input_dev->dev, 0);
 	input_unregister_device(ts_data->input_dev);
 
 	if (ts_data->ts_workqueue)
 		destroy_workqueue(ts_data->ts_workqueue);
 
-	if (pdata->reset_gpio >= 0 && pdata->reset_gpio < 0x200)
+	if (gpio_is_valid(pdata->reset_gpio))
 		gpio_free(pdata->reset_gpio);
-	if (pdata->irq_gpio >= 0 && pdata->irq_gpio < 0x200)
+	if (gpio_is_valid(pdata->irq_gpio))
 		gpio_free(pdata->irq_gpio);
 
 	kfree(ts_data->touch_buf);
@@ -899,7 +904,6 @@ int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 	kfree(pdata);
 	ts_data->pdata = NULL;
 
-	device_init_wakeup(&ts_data->input_dev->dev, 0);
 	return 0;
 }
 
@@ -975,8 +979,21 @@ int fts_ts_suspend(void)
 	ts_data->gesture_support = fts_tran_gesture_armed();
 	fts_esdcheck_suspend(ts_data);
 
+	/* Keep IRQ transfers out of the bootloader during the app switch. */
+	fts_irq_disable();
+	synchronize_irq(ts_data->irq);
+	if (ts_data->gesture_support && ts_data->pdata->fw_three_in_one) {
+		ts_data->restore_normal_fw = true;
+		ret = fts_enter_gesture_fw();
+		if (ret) {
+			FTS_ERROR("gesture firmware load failed: %d", ret);
+			ts_data->gesture_support = false;
+		}
+	}
+	if (ts_data->gesture_support && fts_gesture_suspend(ts_data))
+		ts_data->gesture_support = false;
+
 	if (!ts_data->gesture_support) {
-		fts_irq_disable();
 		FTS_INFO("make TP enter into sleep mode");
 		{
 			u8 cmd[2] = { FTS_REG_POWER_MODE, FTS_SLEEP_IN };
@@ -985,12 +1002,12 @@ int fts_ts_suspend(void)
 			if (ret < 0)
 				FTS_ERROR("set TP to sleep mode fail, ret=%d", ret);
 		}
-	} else {
-		fts_gesture_suspend(ts_data);
 	}
 
 	fts_release_all_finger();
 	ts_data->suspended = true;
+	if (ts_data->gesture_support)
+		fts_irq_enable();
 	return 0;
 }
 
@@ -1005,12 +1022,21 @@ int fts_ts_resume(void)
 		return 0;
 	}
 
+	fts_irq_disable();
+	synchronize_irq(ts_data->irq);
 	ts_data->suspended = false;
 	fts_release_all_finger();
 
 	if (!ts_data->dummy_byte_valid)
 		fts_reset_proc(200);
 
+	if (ts_data->restore_normal_fw) {
+		ret = fts_enter_normal_fw();
+		if (ret)
+			FTS_ERROR("normal firmware restore failed: %d", ret);
+		else
+			ts_data->restore_normal_fw = false;
+	}
 	fts_wait_tp_to_valid();
 	fts_ex_mode_recovery(ts_data);
 	fts_esdcheck_resume(ts_data);
@@ -1024,10 +1050,9 @@ int fts_ts_resume(void)
 	if (ret < 0)
 		FTS_ERROR("Write game_mode cmd failed\n");
 
-	if (!ts_data->gesture_support)
-		fts_irq_enable();
-	else
+	if (ts_data->gesture_support)
 		fts_gesture_resume(ts_data);
+	fts_irq_enable();
 	return 0;
 }
 

@@ -81,7 +81,8 @@ static void mtk_rpmsg_destroy_ept(struct rpmsg_endpoint *ept)
 	kref_put(&ept->refcount, __ept_release);
 }
 
-static int mtk_rpmsg_send(struct rpmsg_endpoint *ept, void *data, int len)
+static int mtk_rpmsg_send(struct rpmsg_endpoint *ept, const void *data,
+			  int len)
 {
 	struct mtk_rpmsg_device *mdev;
 	struct mtk_rpmsg_channel_info *mchan;
@@ -90,10 +91,11 @@ static int mtk_rpmsg_send(struct rpmsg_endpoint *ept, void *data, int len)
 	mchan = to_mtk_rpmsg_endpoint(ept)->mchan;
 
 	return mdev->ops->mbox_send(to_mtk_rpmsg_endpoint(ept),
-		mchan, data, len, 1);
+		mchan, (void *)data, len, 1);
 }
 
-static int mtk_rpmsg_trysend(struct rpmsg_endpoint *ept, void *data, int len)
+static int mtk_rpmsg_trysend(struct rpmsg_endpoint *ept, const void *data,
+			  int len)
 {
 	struct mtk_rpmsg_device *mdev;
 	struct mtk_rpmsg_channel_info *mchan;
@@ -102,7 +104,7 @@ static int mtk_rpmsg_trysend(struct rpmsg_endpoint *ept, void *data, int len)
 	mchan = to_mtk_rpmsg_endpoint(ept)->mchan;
 
 	return mdev->ops->mbox_send(to_mtk_rpmsg_endpoint(ept),
-		mchan, data, len, 0);
+		mchan, (void *)data, len, 0);
 }
 
 static const struct rpmsg_endpoint_ops mtk_rpmsg_endpoint_ops = {

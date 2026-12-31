@@ -188,5 +188,5 @@ CONFIG_DEBUG_INFO_BTF_MODULES=y
 CONFIG_CFI_ICALL_NORMALIZE_INTEGERS=y
 
 # KernelSU reads the KMI from the android17 part of the name
-CONFIG_LOCALVERSION="-android17-Areshim"
+CONFIG_LOCALVERSION="-android18-Areshim"
 # CONFIG_LOCALVERSION_AUTO is not set

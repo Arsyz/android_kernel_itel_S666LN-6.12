@@ -893,25 +893,14 @@ static void dma_heap_attach_dump(const struct dma_buf *dmabuf,
 	const char *device_name = NULL;
 
 	list_for_each_entry(attach_obj, &dmabuf->attachments, node) {
-		iova = (dma_addr_t)0;
-
 		attach_cnt++;
-		if (!attach_obj->sgt)
-			if (!dump_all_attach)
-				continue;
-		if (!dev_iommu_fwspec_get(attach_obj->dev)) {
-			if (!dump_all_attach)
-				continue;
-		} else if (attach_obj->sgt) {
-			iova = sg_dma_address(attach_obj->sgt->sgl);
-		}
+		if (!dev_iommu_fwspec_get(attach_obj->dev) && !dump_all_attach)
+			continue;
 
 		device_name = dev_name(attach_obj->dev);
 		dmabuf_dump(s,
-			    "\tattach[%d]: iova:0x%-14llx attr:%-4lx dir:%-2d dev:%s\n",
-			    attach_cnt, (unsigned long long)iova,
-			    attach_obj->dma_map_attrs,
-			    attach_obj->dir,
+			    "\tattach[%d]: attr:%-4lx dev:%s\n",
+			    attach_cnt, attach_obj->dma_map_attrs,
 			    device_name);
 	}
 	//dmabuf_dump(s, "\tTotal %d devices attached\n", attach_cnt);
@@ -943,11 +932,10 @@ static int dma_heap_buf_dump_cb(const struct dma_buf *dmabuf, void *priv)
 		return 0;
 
 	spin_lock((spinlock_t *)&dmabuf->name_lock);
-	dmabuf_dump(s, "inode:%-8lu size(Byte):%-10zu count:%-2ld cache_sg:%d  exp:%s\tname:%s\n",
+	dmabuf_dump(s, "inode:%-8lu size(Byte):%-10zu count:%-2ld  exp:%s\tname:%s\n",
 		    file_inode(dmabuf->file)->i_ino,
 		    dmabuf->size,
 		    file_count(dmabuf->file) - delta,
-		    dmabuf->ops->cache_sgt_mapping,
 		    dmabuf->exp_name?:"NULL",
 		    dmabuf->name?:"NULL");
 	spin_unlock((spinlock_t *)&dmabuf->name_lock);
@@ -965,6 +953,19 @@ static int dma_heap_buf_dump_cb(const struct dma_buf *dmabuf, void *priv)
 	dma_resv_unlock(dmabuf->resv);
 
 	return 0;
+}
+
+/* The iterator holds a reference to the buffer it returns. */
+static void for_each_dmabuf(int (*cb)(const struct dma_buf *dmabuf, void *priv), void *priv)
+{
+	struct dma_buf *dmabuf;
+
+	for (dmabuf = dma_buf_iter_begin(); dmabuf; dmabuf = dma_buf_iter_next(dmabuf)) {
+		if (cb(dmabuf, priv)) {
+			dma_buf_put(dmabuf);
+			break;
+		}
+	}
 }
 
 /* support @heap == NULL*/
@@ -989,7 +990,7 @@ static long get_dma_heap_buffer_total(struct dma_heap *heap)
 	dump_info.heap = heap;
 	dump_info.ret = 0; /* used to record total size */
 
-	get_dmabuf_debugfs_data(dma_heap_total_cb, (void *)&dump_info);
+	for_each_dmabuf(dma_heap_total_cb, (void *)&dump_info);
 
 	return dump_info.ret;
 }
@@ -1162,7 +1163,7 @@ struct dump_fd_data *dmabuf_rbtree_add_all(struct dma_heap *heap,
 	fddata->dmabuf_root = RB_ROOT;
 	spin_lock_init(&fddata->splock);
 
-	get_dmabuf_debugfs_data(dmabuf_rbtree_dbg_add_cb, fddata);
+	for_each_dmabuf(dmabuf_rbtree_dbg_add_cb, fddata);
 	if (pid > 0) {
 		dmabuf_rbtree_add_all_pid(fddata, heap, s, pid);
 		return fddata;
@@ -1377,7 +1378,6 @@ void dma_heap_default_show(struct dma_heap *heap,
 {
 	struct seq_file *s = seq_file;
 	struct mtk_heap_dump_s dump_param;
-	struct dma_heap_export_info *exp_info = (typeof(exp_info))heap;
 
 	dump_param.heap = heap;
 	dump_param.file = seq_file;
@@ -1391,10 +1391,6 @@ void dma_heap_default_show(struct dma_heap *heap,
 		    get_dma_heap_buffer_total(heap) * 4 / PAGE_SIZE);
 
 	/* pool data show */
-	if (exp_info && exp_info->ops && exp_info->ops->get_pool_size)
-		dmabuf_dump(s, "--->%s_heap_pool size: %ld KB\n",
-			    dma_heap_get_name(heap),
-			    exp_info->ops->get_pool_size(heap)*4/PAGE_SIZE);
 pool_dump_done:
 
 	if (flag & HEAP_DUMP_SKIP_RB_DUMP)

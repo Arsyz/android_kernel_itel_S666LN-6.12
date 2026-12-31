@@ -668,7 +668,6 @@ static void system_heap_detach_cached(struct dma_buf *dmabuf,
 
 static const struct dma_buf_ops mtk_mm_heap_buf_ops = {
 	/* 1 attachment can only map 1 iova */
-	.cache_sgt_mapping = 1,
 	.attach = system_heap_attach,
 	.detach = system_heap_detach_cached,
 	.map_dma_buf = mtk_mm_heap_map_cached,
@@ -684,7 +683,6 @@ static const struct dma_buf_ops mtk_mm_heap_buf_ops = {
 
 static const struct dma_buf_ops system_heap_buf_ops = {
 	/* 1 attachment can only map 1 iova */
-	.cache_sgt_mapping = 1,
 	.attach = system_heap_attach,
 	.detach = system_heap_detach_cached,
 	.map_dma_buf = system_heap_map_cached,
@@ -890,7 +888,6 @@ static long system_get_pool_size(struct dma_heap *heap)
 
 static const struct dma_heap_ops system_heap_ops = {
 	.allocate = system_heap_allocate,
-	.get_pool_size = system_get_pool_size,
 };
 
 static const struct dma_heap_ops mtk_mm_heap_ops = {
@@ -1128,7 +1125,6 @@ EXPORT_SYMBOL_GPL(is_system_heap_dmabuf);
 
 void dmabuf_release_check(const struct dma_buf *dmabuf)
 {
-	dma_addr_t iova = 0x0;
 	const char *device_name = NULL;
 	int attach_cnt = 0;
 	struct dma_buf_attachment *attach_obj;
@@ -1146,16 +1142,11 @@ void dmabuf_release_check(const struct dma_buf *dmabuf)
 		 "Release dmabuf before detach all attachments, dump attach below:")) {
 		/* dump all attachment info */
 		list_for_each_entry(attach_obj, &dmabuf->attachments, node) {
-			iova = (dma_addr_t)0;
 			attach_cnt++;
-			if (attach_obj->sgt && dev_iommu_fwspec_get(attach_obj->dev))
-				iova = sg_dma_address(attach_obj->sgt->sgl);
 			device_name = dev_name(attach_obj->dev);
 			dmabuf_dump(NULL,
-				    "attach[%d]: iova:0x%-12llx attr:%-4lx dir:%-2d dev:%s\n",
-				    attach_cnt, (unsigned long long)iova,
-				    attach_obj->dma_map_attrs,
-				    attach_obj->dir,
+				    "attach[%d]: attr:%-4lx dev:%s\n",
+				    attach_cnt, attach_obj->dma_map_attrs,
 				    device_name);
 		}
 		dmabuf_dump(NULL, "Total %d devices attached\n\n", attach_cnt);

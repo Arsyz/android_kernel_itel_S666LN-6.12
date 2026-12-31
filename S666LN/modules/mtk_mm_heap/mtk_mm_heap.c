@@ -723,7 +723,6 @@ static long mtk_mm_heap_get_pool_size(struct dma_heap *heap) {
 
 static const struct dma_heap_ops mtk_mm_heap_ops = {
 	.allocate = mtk_mm_heap_allocate,
-	.get_pool_size = mtk_mm_heap_get_pool_size,
 };
 
 static struct dma_buf *mtk_mm_uncached_heap_allocate(struct dma_heap *heap,

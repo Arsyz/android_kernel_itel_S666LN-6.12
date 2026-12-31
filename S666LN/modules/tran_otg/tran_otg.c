@@ -641,4 +641,5 @@ module_platform_driver(tran_otg_driver);
 
 MODULE_AUTHOR("Mike Lockwood <lockwood@android.com>");
 MODULE_DESCRIPTION("tran otg driver");
+MODULE_IMPORT_NS("IIO_CONSUMER");
 MODULE_LICENSE("GPL v2");

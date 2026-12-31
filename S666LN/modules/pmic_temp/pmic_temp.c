@@ -947,4 +947,5 @@ module_platform_driver(pmic_temp_driver);
 
 MODULE_AUTHOR("Henry Huang <henry.huang@mediatek.com>");
 MODULE_DESCRIPTION("Mediatek pmic temp sensor driver");
+MODULE_IMPORT_NS("IIO_CONSUMER");
 MODULE_LICENSE("GPL v2");

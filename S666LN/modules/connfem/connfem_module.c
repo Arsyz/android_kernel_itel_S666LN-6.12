@@ -581,6 +581,7 @@ static void __exit connfem_mod_exit(void)
 module_init(connfem_mod_init);
 module_exit(connfem_mod_exit);
 
+MODULE_IMPORT_NS("IIO_CONSUMER");
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("Connsys FEM (Front-End-Module) Driver");
 MODULE_AUTHOR("Dennis Lin <dennis.lin@mediatek.com>");

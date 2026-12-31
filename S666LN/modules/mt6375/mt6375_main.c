@@ -58,4 +58,5 @@ module_exit(mt6375_exit);
 MODULE_AUTHOR("ChiYuan Huang <cy_huang@richtek.com>");
 MODULE_AUTHOR("ShuFan Lee <shufan_lee@richtek.com>");
 MODULE_DESCRIPTION("MT6375 Core, ADC, AUXADC and Charger Driver");
+MODULE_IMPORT_NS("IIO_CONSUMER");
 MODULE_LICENSE("GPL v2");

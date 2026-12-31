@@ -377,4 +377,5 @@ module_platform_driver(mtk_chr_det_driver);
 
 MODULE_AUTHOR("gerard.huangn <gerard.huang@mediatek.com>");
 MODULE_DESCRIPTION("MTK Charger Type Detection Driver");
+MODULE_IMPORT_NS("IIO_CONSUMER");
 MODULE_LICENSE("GPL");

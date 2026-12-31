@@ -7838,4 +7838,5 @@ module_platform_driver(mt6358_platform_driver)
 /* Module information */
 MODULE_DESCRIPTION("MT6358 ALSA SoC codec driver");
 MODULE_AUTHOR("KaiChieh Chuang <kaichieh.chuang@mediatek.com>");
+MODULE_IMPORT_NS("IIO_CONSUMER");
 MODULE_LICENSE("GPL v2");

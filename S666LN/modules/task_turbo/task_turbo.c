@@ -136,9 +136,9 @@ static void rwsem_list_add(struct task_struct *task, struct list_head *entry,
 static bool binder_start_turbo_inherit(struct task_struct *from,
 					struct task_struct *to);
 static void binder_stop_turbo_inherit(struct task_struct *p);
-static inline struct task_struct *rwsem_owner(struct rw_semaphore *sem);
+static inline struct task_struct *turbo_rwsem_owner(struct rw_semaphore *sem);
 static inline bool rwsem_test_oflags(struct rw_semaphore *sem, long flags);
-static inline bool is_rwsem_reader_owned(struct rw_semaphore *sem);
+static inline bool turbo_rwsem_reader_owned(struct rw_semaphore *sem);
 static void rwsem_start_turbo_inherit(struct rw_semaphore *sem);
 static bool sub_feat_enable(int type);
 static bool start_turbo_inherit(struct task_struct *task, int type, int cnt);
@@ -217,7 +217,7 @@ static void probe_android_rvh_rtmutex_prepare_setprio(void *ignore, struct task_
 				update_rq_clock(rq);
 
 				queued = task_on_rq_queued(p);
-				running = task_current(rq, p);
+				running = task_current_donor(rq, p);
 				if (queued)
 					deactivate_task(rq, p,
 						DEQUEUE_SAVE | DEQUEUE_NOCLOCK);
@@ -325,8 +325,9 @@ static void probe_android_vh_binder_set_priority(void *ignore, struct binder_tra
 }
 
 static void probe_android_vh_binder_restore_priority(void *ignore,
-		struct binder_transaction *in_reply_to, struct task_struct *cur)
+		struct binder_transaction *in_reply_to)
 {
+	struct task_struct *cur = current;
 	struct task_struct *inherit_task;
 
 	if (in_reply_to) {
@@ -378,7 +379,7 @@ static void probe_android_rvh_select_task_rq_fair(void *ignore, struct task_stru
 	*target_cpu = select_turbo_cpu(p);
 }
 
-static inline struct task_struct *rwsem_owner(struct rw_semaphore *sem)
+static inline struct task_struct *turbo_rwsem_owner(struct rw_semaphore *sem)
 {
 	return (struct task_struct *)
 		(atomic_long_read(&sem->owner) & ~RWSEM_OWNER_FLAGS_MASK);
@@ -389,7 +390,7 @@ static inline bool rwsem_test_oflags(struct rw_semaphore *sem, long flags)
 	return atomic_long_read(&sem->owner) & flags;
 }
 
-static inline bool is_rwsem_reader_owned(struct rw_semaphore *sem)
+static inline bool turbo_rwsem_reader_owned(struct rw_semaphore *sem)
 {
 #if IS_ENABLED(CONFIG_DEBUG_RWSEMS)
 	/*
@@ -682,12 +683,12 @@ static void rwsem_start_turbo_inherit(struct rw_semaphore *sem)
 	if (!sub_feat_enable(SUB_FEAT_LOCK))
 		return;
 
-	owner = rwsem_owner(sem);
+	owner = turbo_rwsem_owner(sem);
 	should_inherit = should_set_inherit_turbo(current);
 	if (should_inherit) {
 		inherited_owner = get_inherit_task(sem);
 		turbo_data = get_task_turbo_t(current);
-		if (owner && !is_rwsem_reader_owned(sem) &&
+		if (owner && !turbo_rwsem_reader_owned(sem) &&
 		    !is_turbo_task(owner) &&
 		    !inherited_owner) {
 			start_turbo_inherit(owner,

@@ -130,7 +130,8 @@ static inline int kbase_fence_out_signal(struct kbase_jd_atom *katom,
 	if (status) {
 		dma_fence_set_error(katom->dma_fence.fence, status);
 	}
-	return dma_fence_signal(katom->dma_fence.fence);
+	dma_fence_signal(katom->dma_fence.fence);
+	return 0;
 }
 
 /**

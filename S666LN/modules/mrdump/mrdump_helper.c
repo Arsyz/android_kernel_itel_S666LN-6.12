@@ -579,7 +579,7 @@ static void print_rq_at_AEE(struct seq_file *m, struct rq *rq, int rq_cpu)
 static void print_cfs_group_stats_at_AEE(struct seq_file *m,
 		int cpu, struct task_group *tg)
 {
-	struct sched_entity *se = tg->se[cpu];
+	struct sched_entity *se = tg_se(tg, cpu);
 
 #define P(F)		SEQ_printf_at_AEE(m, "  .%-30s: %lld\n",	#F, (long long)F)
 #define PN(F)		SEQ_printf_at_AEE(m, "  .%-30s: %lld.%06lu\n", #F, SPLIT_NS((long long)F))

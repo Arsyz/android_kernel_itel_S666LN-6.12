@@ -176,7 +176,7 @@ CONFIG_UNIX=y
 # panics with "cfg80211: disagrees about version of symbol rfkill_alloc". Use kernel cmdline (kfence.deferrable=1) instead.
 
 # /dev/ashmem without Rust, system_server does not start without it
-CONFIG_ASHMEM_C=y
+CONFIG_ASHMEM=y
 
 # These change task_struct and struct module. Keep the GKI values, otherwise
 # modules built for android17-6.18 (KernelSU) are rejected.

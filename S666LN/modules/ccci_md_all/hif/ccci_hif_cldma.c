@@ -2964,9 +2964,23 @@ static void ccci_cldma_sysresume(void)
 		cldma_ctrl->cldma_plat_ops.sysresume(0);
 }
 
-static struct syscore_ops ccci_cldma_sysops = {
-	.suspend = ccci_cldma_syssuspend,
-	.resume = ccci_cldma_sysresume,
+static int ccci_cldma_syssuspend_cb(void *data)
+{
+	return ccci_cldma_syssuspend();
+}
+
+static void ccci_cldma_sysresume_cb(void *data)
+{
+	ccci_cldma_sysresume();
+}
+
+static const struct syscore_ops ccci_cldma_sysops = {
+	.suspend = ccci_cldma_syssuspend_cb,
+	.resume = ccci_cldma_sysresume_cb,
+};
+
+static struct syscore ccci_cldma_sysops_core = {
+	.ops = &ccci_cldma_sysops,
 };
 
 static int ccci_cldma_set_plat_ops(void)
@@ -3101,7 +3115,7 @@ static int ccci_cldma_hif_init(struct platform_device *pdev,
 	md_ctrl->tx_busy_warn_cnt = 0;
 
 	/* register SYS CORE suspend resume call back */
-	register_syscore_ops(&ccci_cldma_sysops);
+	register_syscore(&ccci_cldma_sysops_core);
 
 	ccci_hif_register(CLDMA_HIF_ID, (void *)cldma_ctrl,
 		&ccci_hif_cldma_ops);

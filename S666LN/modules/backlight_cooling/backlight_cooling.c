@@ -94,7 +94,7 @@ static int init_bl_cooling_device(struct device *dev, struct backlight_cooling_d
 	bl_cdev->throttle = backlight_throttle;
 	bl_cdev->dev = dev;
 
-	cdev = thermal_of_cooling_device_register(dev->of_node, bl_cdev->name,
+	cdev = thermal_of_cooling_device_register(dev->of_node, 0, bl_cdev->name,
 			bl_cdev, &backlight_cooling_ops);
 	if (IS_ERR(cdev))
 		goto init_fail;

@@ -289,7 +289,7 @@ static int charger_cooling_probe(struct platform_device *pdev)
 	charger_cl_data.cur_current = -1;
 	charger_cl_data.num_state = CHARGER_STATE_NUM;
 
-	cdev = thermal_of_cooling_device_register(np, charger_cdev->name,
+	cdev = thermal_of_cooling_device_register(np, 0, charger_cdev->name,
 		charger_cdev, &charger_cooling_ops);
 	if (IS_ERR(cdev))
 		return -EINVAL;

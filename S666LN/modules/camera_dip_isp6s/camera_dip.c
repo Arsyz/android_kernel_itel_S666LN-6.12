@@ -4198,7 +4198,8 @@ static inline void Prepare_Enable_ccf_clock(void)
 	if (ret)
 		LOG_ERR("mtk_smi_larb_get larb9 fail %d\n", ret);
 
-	if (dip_clk.DIP_IMG_MFB_DIP != NULL || dip_clk.DIP_IMG_DIP2 != NULL) {
+	if (dip_devs->larb11 &&
+	    (dip_clk.DIP_IMG_MFB_DIP != NULL || dip_clk.DIP_IMG_DIP2 != NULL)) {
 		ret = mtk_smi_larb_get(dip_devs->larb11);
 		LOG_INF("mtk_smi_larb_get larb11 %d\n", ret);
 	if (ret)
@@ -4259,7 +4260,8 @@ static inline void Disable_Unprepare_ccf_clock(void)
 	LOG_INF("%s cnt(%d),clk_MFB: %p\n", __func__, G_u4DipEnClkCnt, dip_clk.DIP_IMG_MFB_DIP);
 	mtk_smi_larb_put(dip_devs->larb9);
 
-	if (dip_clk.DIP_IMG_MFB_DIP != NULL || dip_clk.DIP_IMG_DIP2 != NULL) {
+	if (dip_devs->larb11 &&
+	    (dip_clk.DIP_IMG_MFB_DIP != NULL || dip_clk.DIP_IMG_DIP2 != NULL)) {
 		mtk_smi_larb_put(dip_devs->larb11);
 		LOG_INF("mtk_smi_larb_put larb11\n");
 	}
@@ -7286,12 +7288,13 @@ static signed int DIP_probe(struct platform_device *pDev)
 		node_larb9 = of_parse_phandle(pDev->dev.of_node, "mediatek,larb", 0);
 		node_larb11 = of_parse_phandle(pDev->dev.of_node, "mediatek,larb", 1);
 
-		if (!node_larb9 || !node_larb11)
-			LOG_INF("no get node_larb9 or larb11\n");
-
+		/*
+		 * MT6789 has no larb11. of_find_device_by_node(NULL) used to
+		 * return an unrelated device here, on 6.18 it returns NULL.
+		 */
 		pdev_larb9 = of_find_device_by_node(node_larb9);
-		pdev_larb11 = of_find_device_by_node(node_larb11);
-		if (WARN_ON(!pdev_larb9) || WARN_ON(!pdev_larb11)) {
+		pdev_larb11 = node_larb11 ? of_find_device_by_node(node_larb11) : NULL;
+		if (WARN_ON(!pdev_larb9) || WARN_ON(node_larb11 && !pdev_larb11)) {
 			of_node_put(node_larb9);
 			of_node_put(node_larb11);
 			return -EINVAL;
@@ -7299,7 +7302,7 @@ static signed int DIP_probe(struct platform_device *pDev)
 		of_node_put(node_larb9);
 		of_node_put(node_larb11);
 		dip_devs->larb9 = &pdev_larb9->dev;
-		dip_devs->larb11 = &pdev_larb11->dev;
+		dip_devs->larb11 = pdev_larb11 ? &pdev_larb11->dev : NULL;
 	}
 
 #if defined(CONFIG_MTK_IOMMU_PGTABLE_EXT) && \

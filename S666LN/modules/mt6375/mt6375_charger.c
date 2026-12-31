@@ -2472,7 +2472,7 @@ static int mt6375_chg_init_psy(struct mt6375_chg_data *ddata)
 {
 	struct power_supply_config cfg = {
 		.drv_data = ddata,
-		.of_node = ddata->dev->of_node,
+		.fwnode = dev_fwnode(ddata->dev),
 		.supplied_to = mt6375_psy_supplied_to,
 		.num_supplicants = ARRAY_SIZE(mt6375_psy_supplied_to),
 	};

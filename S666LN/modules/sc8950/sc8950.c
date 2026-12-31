@@ -1979,7 +1979,7 @@ static void sc8950_init_psy(struct sc8950_info *info)
 		sc8950_charger_property_is_writeable;
 	info->usb_type = 0;
 
-	cfg.of_node = info->dev->of_node;
+	cfg.fwnode = dev_fwnode(info->dev);
 	cfg.supplied_to = sc8950_charger_supplied_to;
 	cfg.num_supplicants = ARRAY_SIZE(sc8950_charger_supplied_to);
 	cfg.drv_data = info;

@@ -561,7 +561,7 @@ static int mtk_ctd_probe(struct platform_device *pdev)
 	mci->psy_desc.num_properties = ARRAY_SIZE(chr_type_properties);
 	mci->psy_desc.get_property = psy_chr_type_get_property;
 	mci->psy_cfg.drv_data = mci;
-	mci->psy_cfg.of_node = pdev->dev.of_node;
+	mci->psy_cfg.fwnode = dev_fwnode(&pdev->dev);
 	mci->psy = power_supply_register(&pdev->dev, &mci->psy_desc, &mci->psy_cfg);
 
 	mci->psy_nb.notifier_call = chg_type_try_psy_notifier_cb;

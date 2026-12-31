@@ -358,7 +358,7 @@ static int tran_usb_switch_probe(struct platform_device *pdev)
 	mutex_init(&sw->pinctl_lock);
 
 	sw->psy_cfg.drv_data = sw;
-	sw->psy_cfg.of_node = sw->dev->of_node;
+	sw->psy_cfg.fwnode = dev_fwnode(sw->dev);
 	sw->psy_desc.name = "usb_switch";
 	sw->psy_desc.type = POWER_SUPPLY_TYPE_MAINS;
 	sw->psy_desc.properties = usb_switch_properties;

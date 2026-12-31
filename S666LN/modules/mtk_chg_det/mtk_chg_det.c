@@ -314,7 +314,7 @@ static int mtk_chr_det_probe(struct platform_device *pdev)
 	info->psy_desc.num_properties = ARRAY_SIZE(chr_type_properties);
 	info->psy_desc.get_property = psy_chr_type_get_property;
 	info->psy_cfg.drv_data = info;
-	info->psy_cfg.of_node = np;
+	info->psy_cfg.fwnode = of_fwnode_handle(np);
 
 	/* Return value intentionally not checked — matches the shipped
 	 * binary, which does not branch on power_supply_register()'s

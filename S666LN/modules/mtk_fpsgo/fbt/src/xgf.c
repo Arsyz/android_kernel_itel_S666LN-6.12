@@ -3960,7 +3960,7 @@ static void xgf_sched_waking_tracer(void *ignore, struct task_struct *p)
 }
 
 static void xgf_hrtimer_expire_entry_tracer(void *ignore,
-	struct hrtimer *hrtimer, ktime_t *now)
+	struct hrtimer *hrtimer, ktime_t now)
 {
 	unsigned long long ts = xgf_get_time();
 	int c_wake_cpu = xgf_get_task_wake_cpu(current);

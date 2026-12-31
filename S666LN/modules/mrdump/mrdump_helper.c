@@ -55,7 +55,6 @@ static const char *ks_token_table;
 static const u16 *ks_token_index;
 static const int *ks_offsets;
 static const u8 *ks_seqs;
-static unsigned long ks_relative_base;
 
 static void mrdump_ka_work_func(struct work_struct *work);
 static DECLARE_WORK(ka_work, mrdump_ka_work_func);
@@ -181,7 +180,7 @@ static unsigned long mrdump_ks_lookup(const char *name)
 			if ((mid && mrdump_ks_is(mid - 1, name, buf)) ||
 			    mrdump_ks_is(mid + 1, name, buf))
 				return 0;
-			addr = ks_relative_base + (u32)ks_offsets[seq];
+			addr = (unsigned long)offset_to_ptr(ks_offsets + seq);
 			return mrdump_in_image(addr) ? addr : 0;
 		}
 	}
@@ -200,7 +199,6 @@ static bool mrdump_ks_init(void)
 	ks_token_index = (const u16 *)mrdump_image_va(ki->_token_index_pa);
 	ks_offsets = (const int *)mrdump_image_va(ki->_offsets_pa);
 	ks_seqs = (const u8 *)mrdump_image_va(ki->_seqs_of_names_pa);
-	ks_relative_base = mrdump_image_va(ki->_relative_pa);
 
 	return mrdump_ks_lookup("_text") == p_text &&
 	       mrdump_ks_lookup("_stext") == p_stext &&

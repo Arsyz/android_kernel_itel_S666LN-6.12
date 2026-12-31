@@ -235,6 +235,8 @@
 #define S5KGW1_SENSOR_ID                         0x0971
 
 #define S5KJD1_SENSOR_ID                        0x3841
+#define HI5022Q_SENSOR_ID                       0x5022
+#define GC08A8_SENSOR_ID                        0x08A8
 #define S5KJN1_SENSOR_ID                        0x38E1
 #define S5KJN1GMS_SENSOR_ID                        0x38E1+1
 #define S5K2LQSX_SENSOR_ID                      0x2c1a
@@ -557,6 +559,8 @@
 /*S5K*/
 #define SENSOR_DRVNAME_S5KGW1_MIPI_RAW           "s5kgw1_mipi_raw"
 #define SENSOR_DRVNAME_S5KJD1_MIPI_RAW        "s5kjd1_mipi_raw"
+#define SENSOR_DRVNAME_HI5022Q_MIPI_RAW      "hi5022q_mipi_raw"
+#define SENSOR_DRVNAME_GC08A8_MIPI_RAW       "gc08a8_mipi_raw"
 #define SENSOR_DRVNAME_S5KJN1_MIPI_RAW        "s5kjn1_mipi_raw"
 #define SENSOR_DRVNAME_S5KJN1GMS_MIPI_RAW        "s5kjn1gms_mipi_raw"
 #define SENSOR_DRVNAME_S5K2LQSX_MIPI_RAW        "s5k2lqsx_mipi_raw"
